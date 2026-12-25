@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Gravador RA</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: sans-serif; }
+  #telas { display: flex; width: 100vw; height: 100vh; height: 100dvh; }
+  #telas video { width: 50vw; height: 100vh; height: 100dvh; object-fit: cover; background: #111; }
+  #btn {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    padding: 16px 32px; font-size: 18px; border: none; border-radius: 40px;
+    background: #e53935; color: #fff; z-index: 10;
+  }
+  #btn.gravando { background: #444; }
+  #status {
+    position: fixed; top: 16px; left: 16px; right: 16px; z-index: 10;
+    color: #fff; background: rgba(0,0,0,0.6); padding: 10px; border-radius: 8px;
+    font-size: 14px; display: none;
+  }
+</style>
+</head>
+<body>
+
+<div id="telas">
+  <video id="vEsq" autoplay playsinline muted></video>
+  <video id="vDir" autoplay playsinline muted></video>
+</div>
+<div id="status"></div>
+<button id="btn">Gravar</button>
+
+<script>
+// ===== Ajustes =====
+const LIMIAR = 40;          // brilho médio abaixo disso = câmera tampada (0 a 255)
+const FRAMES_ESCURO = 3;    // leituras escuras seguidas necessárias
+const INTERVALO = 200;      // ms entre leituras
+const COOLDOWN = 1500;      // ms de espera depois de cada alternância
+
+// ===== Elementos =====
+const vEsq = document.getElementById('vEsq');
+const vDir = document.getElementById('vDir');
+const btn  = document.getElementById('btn');
+const status = document.getElementById('status');
+
+function mostrar(msg) {
+  status.textContent = msg;
+  status.style.display = 'block';
+}
+
+const medidor = document.createElement('canvas');
+medidor.width = 32;
+medidor.height = 18;
+const ctx = medidor.getContext('2d', { willReadFrequently: true });
+
+let fluxo = null;
+let gravador = null;
+let pedacos = [];
+
+let escuroCount = 0;
+let armado = true;
+let jaViuClaro = false;     // só dispara depois que a câmera mostrou imagem clara
+let ultimoToggle = 0;
+
+async function iniciarCamera() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    mostrar('Este navegador não suporta câmera. Abra no Chrome, com HTTPS ou localhost.');
+    return;
+  }
+  try {
+    fluxo = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' } },
+      audio: true
+    });
+  } catch (e) {
+    // Se falhar com áudio ou modo de câmera, tenta só o vídeo
+    try {
+      fluxo = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      mostrar('Câmera aberta sem áudio (permissão de microfone negada).');
+    } catch (e2) {
+      mostrar('Erro ao abrir a câmera: ' + e2.name + ' - ' + e2.message);
+      return;
+    }
+  }
+
+  vEsq.srcObject = fluxo;
+  vDir.srcObject = fluxo;
+  try {
+    await vEsq.play();
+    await vDir.play();
+  } catch (e) {
+    mostrar('Toque na tela para iniciar a imagem.');
+    document.body.addEventListener('click', () => { vEsq.play(); vDir.play(); }, { once: true });
+  }
+  status.style.display = 'none';
+}
+
+function brilhoAtual() {
+  if (vEsq.readyState < 2 || vEsq.videoWidth === 0) return null;
+  ctx.drawImage(vEsq, 0, 0, medidor.width, medidor.height);
+  const dados = ctx.getImageData(0, 0, medidor.width, medidor.height).data;
+  let soma = 0, n = 0;
+  for (let i = 0; i < dados.length; i += 4) {
+    soma += 0.299 * dados[i] + 0.587 * dados[i + 1] + 0.114 * dados[i + 2];
+    n++;
+  }
+  return soma / n;
+}
+
+function verificarTampada() {
+  if (!fluxo) return;
+  const brilho = brilhoAtual();
+  if (brilho === null) return;
+
+  const agora = Date.now();
+
+  if (brilho >= LIMIAR) {
+    jaViuClaro = true;
+    escuroCount = 0;
+    armado = true;
+  } else {
+    escuroCount++;
+  }
+
+  // Só dispara se a câmera já mostrou imagem clara antes
+  if (jaViuClaro && armado && escuroCount >= FRAMES_ESCURO && agora - ultimoToggle > COOLDOWN) {
+    armado = false;
+    escuroCount = 0;
+    ultimoToggle = agora;
+    alternarGravacao();
+  }
+}
+
+setInterval(verificarTampada, INTERVALO);
+
+// ===== Gravação =====
+btn.addEventListener('click', alternarGravacao);
+
+function alternarGravacao() {
+  if (!fluxo) return;
+  if (!gravador || gravador.state === 'inactive') {
+    iniciarGravacao();
+  } else {
+    pararGravacao();
+  }
+}
+
+function iniciarGravacao() {
+  pedacos = [];
+  const tipo = MediaRecorder.isTypeSupported('video/webm') ? 'video/webm' : 'video/mp4';
+  gravador = new MediaRecorder(fluxo, { mimeType: tipo });
+
+  gravador.ondataavailable = e => { if (e.data.size > 0) pedacos.push(e.data); };
+  gravador.onstop = salvarVideo;
+
+  gravador.start(1000);
+  btn.textContent = 'Parar';
+  btn.classList.add('gravando');
+}
+
+function pararGravacao() {
+  gravador.stop();
+  btn.textContent = 'Gravar';
+  btn.classList.remove('gravando');
+}
+
+function salvarVideo() {
+  const blob = new Blob(pedacos, { type: gravador.mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'RA_' + Date.now() + (gravador.mimeType.includes('mp4') ? '.mp4' : '.webm');
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+iniciarCamera();
+</script>
+</body>
+</html>
