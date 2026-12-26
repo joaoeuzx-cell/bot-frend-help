@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Central RV</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1020;color:#eef1ff;font-family:system-ui,sans-serif;touch-action:none;user-select:none}
+canvas{display:block}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2;background:#000}
+#inicio{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px;background:#0b1020;z-index:4}
+button{font:inherit;font-size:1.2rem;margin-top:12px;padding:12px 28px;border:0;border-radius:40px;background:#ffd27a;color:#0b1020}
+.aviso{display:none;position:fixed;top:44%;left:10%;width:30%;padding:10px;text-align:center;background:#000d;border-radius:12px;z-index:3;pointer-events:none}
+.aviso.d{left:60%}
+</style>
+</head>
+<body>
+<div id="inicio">
+  <h1>Central RV</h1>
+  <p>Toque uma vez e coloque o celular no VR box.</p>
+  <p>Olhe para um cartão para abrir.<br>Deite a cabeça sobre o ombro por 2 segundos para voltar.</p>
+  <button id="entrar">Entrar</button>
+</div>
+<div class="aviso"></div><div class="aviso d"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* Projetos já publicados no mesmo GitHub Pages */
+const APPS=[
+ {nome:'O Último Farol',info:'versão da 2ª rodada',arquivo:'../farol-versoes/round2.html',cor:'#ffd27a'},
+ {nome:'Farol clássico',info:'versão da 1ª rodada',arquivo:'../jogos-vr/ultimo-farol/',cor:'#9fe3c0'},
+ {nome:'Player de vídeo',info:'tela fixa no espaço',arquivo:'../video-no-espaco/',cor:'#9cc4ff'},
+];
+
+const T=THREE,V=(x,y,z)=>new T.Vector3(x,y,z),R=Math.random;
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(75,1,.1,200),eye=cam.clone();
+const rd=new T.WebGLRenderer({antialias:true});
+rd.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.prepend(rd.domElement);
+const resize=()=>rd.setSize(innerWidth,innerHeight);addEventListener('resize',resize);resize();
+scene.background=new T.Color(0x0b1020);scene.add(cam);cam.position.set(0,1.6,0);
+scene.add(new T.GridHelper(80,80,0x3a4a8a,0x1c2550));
+const pts=[];for(let i=0;i<600;i++){const a=R()*6.283,h=.05+R()*1.4;pts.push(Math.cos(a)*Math.cos(h)*90,Math.sin(h)*90,Math.sin(a)*Math.cos(h)*90)}
+const sg=new T.BufferGeometry();sg.setAttribute('position',new T.Float32BufferAttribute(pts,3));
+scene.add(new T.Points(sg,new T.PointsMaterial({color:0xcfd8ff,size:1.5,sizeAttenuation:false})));
+
+function panel(w,h){const c=document.createElement('canvas');c.width=w*220;c.height=h*220;
+ const t=new T.CanvasTexture(c);t.minFilter=T.LinearFilter;
+ const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:t,transparent:true}));scene.add(m);
+ m.draw=(a,b,bg,fg='#0b1020')=>{const x=c.getContext('2d'),W=c.width,H=c.height;x.clearRect(0,0,W,H);
+  x.fillStyle=bg;x.fillRect(0,0,W,H);x.fillStyle=fg;x.textAlign='center';x.textBaseline='middle';
+  x.font=`bold ${b?42:32}px system-ui`;x.fillText(a,W/2,b?H*.4:H/2,W-20);
+  if(b){x.font='26px system-ui';x.fillText(b,W/2,H*.68,W-20)}t.needsUpdate=true};
+ return m}
+const cards=APPS.map(a=>{const m=panel(1.6,1);m.app=a;m.draw(a.nome,a.info,a.cor);return m});
+const status=panel(2.2,.35),dica=panel(3,.3);
+dica.draw('Olhe para um cartão para abrir',null,'#1c2550','#eef1ff');
+const ret=new T.Mesh(new T.RingGeometry(.022,.032,24),new T.MeshBasicMaterial({color:0xffffff,depthTest:false}));
+ret.position.z=-2;ret.renderOrder=10;cam.add(ret);
+
+/* marca em cinza o que ainda não foi enviado para a pasta */
+APPS.forEach((a,i)=>fetch(a.arquivo,{method:'HEAD'}).then(r=>{if(!r.ok){a.falta=true;cards[i].draw(a.nome,'falta o arquivo '+a.arquivo,'#59607a','#fff')}}).catch(()=>{}));
+
+let base=0;
+function place(o,ang,r,y){o.position.set(Math.sin(ang)*r,y,-Math.cos(ang)*r);o.lookAt(cam.position)}
+function layout(){cards.forEach((c,i)=>place(c,base+(i-(cards.length-1)/2)*.56,3.2,.85));place(status,base,3.2,2.5);place(dica,base,3,2.1)}
+layout();
+
+let ac,bat;
+function beep(f,d=.15){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime;o.frequency.value=f;
+ g.gain.setValueAtTime(.15,n);g.gain.exponentialRampToValueAtTime(.001,n+d);o.connect(g).connect(ac.destination);o.start(n);o.stop(n+d)}
+
+let ori=null,mx=0,my=0;
+const eu=new T.Euler(),q1=new T.Quaternion(-Math.SQRT1_2,0,0,Math.SQRT1_2),q0=new T.Quaternion();
+addEventListener('deviceorientation',e=>{if(e.alpha!==null)ori=e});
+addEventListener('pointermove',e=>{if(e.buttons){mx-=e.movementX*.005;my=Math.max(-1.4,Math.min(1.4,my-e.movementY*.005))}});
+function look(){if(!ori){cam.rotation.set(my,mx,0,'YXZ');return}
+ const r=Math.PI/180,o=((screen.orientation&&screen.orientation.angle)??window.orientation??0)*r;
+ eu.set(ori.beta*r,ori.alpha*r,-ori.gamma*r,'YXZ');
+ cam.quaternion.setFromEuler(eu).multiply(q1).multiply(q0.setFromAxisAngle(V(0,0,1),-o))}
+
+/* abrir e fechar projetos sem sair da tela cheia */
+let app=null,tilt=0,dwell=0,hover=null,lock=true,lost=0,ready=false,last=0,texto='';
+const avisos=document.querySelectorAll('.aviso');
+const avisar=s=>avisos.forEach(a=>{a.style.display=s?'block':'none';a.textContent=s});
+function abrir(a){app=document.createElement('iframe');
+ app.allow='accelerometer; gyroscope; magnetometer; autoplay; fullscreen; screen-wake-lock';
+ app.onload=()=>setTimeout(()=>{try{app.contentDocument.querySelector('[data-vr-entrar],#entrar').click()}catch(e){}},400);
+ app.src=a.arquivo;document.body.append(app);tilt=0}
+function fechar(){app.remove();app=null;avisar('');tilt=0;lock=true;ready=false;beep(440,.3)}
+
+const fwd=V(0,0,-1),lado=V(1,0,0),dir=V();
+function frame(t){const dt=Math.min((t-last)/1000,.05)||0;last=t;look();
+ if(app){lado.set(1,0,0).applyQuaternion(cam.quaternion);
+  tilt=ori&&Math.abs(lado.y)>.6?tilt+dt:0;
+  avisar(tilt>.4?'Voltando à central… '+Math.ceil(2.4-tilt):'');
+  if(tilt>2.4)fechar();return}
+ fwd.set(0,0,-1).applyQuaternion(cam.quaternion);const yaw=Math.atan2(fwd.x,-fwd.z);
+ /* os cartões vêm até você se ficarem para trás */
+ lost=Math.abs(Math.atan2(Math.sin(yaw-base),Math.cos(yaw-base)))>1.4?lost+dt:0;
+ if((!ready&&ori)||lost>1.2){ready=true;base=yaw;layout();lost=0}
+ const alvo=cards.find(c=>fwd.angleTo(dir.copy(c.position).sub(cam.position))<.19)||null;
+ if(!alvo)lock=false;
+ if(alvo!==hover){hover=alvo;dwell=0;if(alvo)beep(700,.07)}
+ cards.forEach(c=>c.scale.setScalar(c===hover?1.1:1));
+ if(hover&&!lock&&!hover.app.falta)dwell+=dt;
+ ret.scale.setScalar(1+dwell*2);
+ if(dwell>1.6){dwell=0;beep(1046,.4);abrir(hover.app);return}
+ const agora=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+(bat?`  ·  Bateria ${Math.round(bat.level*100)}%`:'');
+ if(agora!==texto){texto=agora;status.draw(agora,null,'#1c2550','#eef1ff')}
+ cam.updateMatrixWorld();
+ const w=innerWidth/2,h=innerHeight;rd.setScissorTest(true);
+ for(const s of[-1,1]){const x=s<0?0:w;rd.setViewport(x,0,w,h);rd.setScissor(x,0,w,h);
+  eye.copy(cam,false);eye.aspect=w/h;eye.updateProjectionMatrix();eye.translateX(s*.032);eye.updateMatrixWorld();rd.render(scene,eye)}}
+
+document.getElementById('entrar').onclick=async()=>{
+ try{ac=new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
+ try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch(e){}
+ try{await document.documentElement.requestFullscreen();await screen.orientation.lock('landscape')}catch(e){}
+ try{await navigator.wakeLock.request('screen')}catch(e){}
+ if(navigator.getBattery)navigator.getBattery().then(b=>bat=b);
+ document.getElementById('inicio').remove();resize();rd.setAnimationLoop(frame)};
+</script>
+</body>
+</html>
