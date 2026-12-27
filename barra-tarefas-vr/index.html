@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>Teste - Barra de tarefas VR</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      background: radial-gradient(circle at center, #1d2433 0%, #05070c 100%);
+      color: #e8ecf5;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Mira no centro da tela */
+    #reticle {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 14px;
+      height: 14px;
+      margin: -7px 0 0 -7px;
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      border-radius: 50%;
+      z-index: 100;
+      pointer-events: none;
+      transition: background 0.1s;
+    }
+
+    /* Anel de progresso do olhar */
+    #progress {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 40px;
+      height: 40px;
+      margin: -20px 0 0 -20px;
+      z-index: 99;
+      pointer-events: none;
+    }
+    #progress circle {
+      fill: none;
+      stroke: #6cf;
+      stroke-width: 4;
+      stroke-linecap: round;
+      transform: rotate(-90deg);
+      transform-origin: center;
+    }
+
+    #info {
+      position: fixed;
+      top: 12%;
+      left: 50%;
+      transform: translateX(-50%);
+      text-align: center;
+      font-size: 18px;
+      opacity: 0.9;
+      width: 90%;
+    }
+
+    /* Barra de tarefas */
+    #taskbar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 90px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 18px;
+      padding: 0 16px;
+      background: rgba(15, 20, 30, 0.85);
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      z-index: 50;
+    }
+
+    .icone {
+      width: 64px;
+      height: 64px;
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      background: #243049;
+      font-size: 26px;
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.15s, background 0.15s;
+    }
+    .icone small {
+      font-size: 10px;
+      margin-top: 2px;
+      opacity: 0.8;
+    }
+    .icone.hover {
+      background: #35507f;
+      transform: scale(1.12);
+    }
+    .icone.ativo {
+      outline: 2px solid #6cf;
+    }
+    /* Preenchimento que cresce conforme o olhar permanece */
+    .icone .fill {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 4px;
+      width: 0%;
+      background: #6cf;
+      border-radius: 0 0 16px 16px;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="info">Olhe para um ícone e segure por 1,5 s para ativar.<br>Ou toque nele com o dedo.</div>
+
+  <div id="reticle"></div>
+  <svg id="progress" viewBox="0 0 40 40">
+    <circle id="ring" cx="20" cy="20" r="17" stroke-dasharray="106.8" stroke-dashoffset="106.8"></circle>
+  </svg>
+
+  <div id="taskbar">
+    <div class="icone" data-id="1" data-nome="Ícone 1"><span>🎮</span><small>Teste 1</small><div class="fill"></div></div>
+    <div class="icone" data-id="2" data-nome="Ícone 2"><span>🎬</span><small>Teste 2</small><div class="fill"></div></div>
+    <div class="icone" data-id="3" data-nome="Ícone 3"><span>🏠</span><small>Teste 3</small><div class="fill"></div></div>
+    <div class="icone" data-id="4" data-nome="Ícone 4"><span>⚙️</span><small>Teste 4</small><div class="fill"></div></div>
+  </div>
+
+<script>
+  const TEMPO_OLHAR = 1500; // ms para ativar pelo olhar
+  const ring = document.getElementById('ring');
+  const progress = document.getElementById('progress');
+  const info = document.getElementById('info');
+  const CIRC = 2 * Math.PI * 17;
+
+  let alvoAtual = null;
+  let inicioOlhar = 0;
+
+  function iconeNoCentro() {
+    const x = window.innerWidth / 2;
+    const y = window.innerHeight / 2;
+    const el = document.elementFromPoint(x, y);
+    return el ? el.closest('.icone') : null;
+  }
+
+  function ativar(icone) {
+    icone.classList.add('ativo');
+    setTimeout(() => icone.classList.remove('ativo'), 400);
+    info.innerHTML = `Ativado: <b>${icone.dataset.nome}</b><br>(${new Date().toLocaleTimeString('pt-BR')})`;
+  }
+
+  function atualizarAnel(progresso) {
+    ring.style.strokeDashoffset = CIRC * (1 - progresso);
+  }
+
+  function loop(agora) {
+    const icone = iconeNoCentro();
+
+    if (icone !== alvoAtual) {
+      if (alvoAtual) {
+        alvoAtual.classList.remove('hover');
+        alvoAtual.querySelector('.fill').style.width = '0%';
+      }
+      alvoAtual = icone;
+      inicioOlhar = agora;
+      if (icone) icone.classList.add('hover');
+      atualizarAnel(0);
+    }
+
+    if (alvoAtual) {
+      const progresso = Math.min((agora - inicioOlhar) / TEMPO_OLHAR, 1);
+      alvoAtual.querySelector('.fill').style.width = (progresso * 100) + '%';
+      atualizarAnel(progresso);
+
+      if (progresso >= 1) {
+        ativar(alvoAtual);
+        // reinicia para não disparar em loop enquanto continua olhando
+        inicioOlhar = agora + 800;
+      }
+    }
+
+    requestAnimationFrame(loop);
+  }
+
+  requestAnimationFrame(loop);
+
+  // Toque/clique como alternativa
+  document.querySelectorAll('.icone').forEach(icone => {
+    icone.addEventListener('click', () => ativar(icone));
+  });
+</script>
+</body>
+</html>
