@@ -98,6 +98,7 @@ function abrir(a){app=document.createElement('iframe');
  app.onload=()=>{let tentativas=0;const iniciar=()=>{if(app!==atual||iniciado)return;try{const botao=atual.contentDocument.querySelector('[data-vr-entrar],#entrar');if(botao){iniciado=true;botao.click();return}}catch(e){}if(++tentativas<120)setTimeout(iniciar,250)};setTimeout(iniciar,250)};
  app.src=a.arquivo;document.body.append(app);tilt=0}
 function fechar(){app.remove();app=null;avisar('');tilt=0;lock=true;ready=false;beep(440,.3)}
+addEventListener('message',e=>{if(app&&e.origin===location.origin&&e.source===app.contentWindow&&e.data&&e.data.tipo==='central-rv-voltar'){fechar();mostrar(APPS)}});
 
 const fwd=V(0,0,-1),lado=V(1,0,0),dir=V();
 function frame(t){const dt=Math.min((t-last)/1000,.05)||0;last=t;look();
