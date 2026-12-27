@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Olhar na Batida</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0a0618;color:#fff;font-family:system-ui,sans-serif;touch-action:none;user-select:none}
+canvas{display:block}
+#importar{display:none;position:fixed;inset:0;z-index:5;flex-direction:column;gap:14px;align-items:center;justify-content:center;text-align:center;padding:16px;background:#0a0618}
+label{padding:28px 20px;border:2px dashed #ff3d81;border-radius:20px;font-size:1.2rem}
+#inicio{position:fixed;inset:0;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;text-align:center;padding:16px;background:#0a0618}
+button{font:inherit;font-size:1.2rem;padding:12px 28px;border:0;border-radius:40px;background:#ff3d81;color:#fff}
+</style>
+</head>
+<body>
+<div id="inicio">
+ <h1>Olhar na Batida</h1>
+ <p>Tudo é escolhido com o olhar. Olhe para o chão para pausar.</p>
+ <button id="entrar">Entrar</button>
+</div>
+<div id="importar"><p id="recado"></p><label for="arq">Tire o celular do VR box e toque aqui<br>para escolher MP3 ou MP4</label><input type="file" id="arq" accept="audio/*,video/mp4,.mp3,.mp4,.m4a" multiple hidden><button id="voltar">Voltar ao VR</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const T=THREE,V=(x,y,z)=>new T.Vector3(x,y,z),R=Math.random,$=id=>document.getElementById(id);
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(75,1,.1,100),eye=cam.clone(),mundo=new T.Group();
+const rd=new T.WebGLRenderer({antialias:true});
+rd.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.prepend(rd.domElement);
+const resize=()=>rd.setSize(innerWidth,innerHeight);addEventListener('resize',resize);resize();
+scene.background=new T.Color(0x0a0618);scene.fog=new T.Fog(0x0a0618,10,32);scene.add(cam,mundo);cam.position.set(0,1.6,0);
+const basico=(c,o)=>new T.MeshBasicMaterial({color:c,...o});
+function add(geo,mat,x=0,y=0,z=0,p=mundo){const m=new T.Mesh(geo,mat);m.position.set(x,y,z);p.add(m);return m}
+
+/* pista */
+for(const s of[-1,1])add(new T.BoxGeometry(.06,.06,40),basico(s<0?0xff3d81:0x2ec5ff),s*2,.2,-20);
+for(let z=-4;z>-36;z-=3)add(new T.BoxGeometry(4,.02,.05),basico(0x3a2a6a),0,.18,z);
+const moldura=new T.LineSegments(new T.EdgesGeometry(new T.PlaneGeometry(3.2,1.9)),new T.LineBasicMaterial({color:0x6a55b0}));moldura.position.set(0,1.6,-3.5);mundo.add(moldura);
+
+function painel(w,h,x,y,z){const c=document.createElement('canvas');c.width=w*200;c.height=h*200;const t=new T.CanvasTexture(c);t.minFilter=T.LinearFilter;
+ const m=add(new T.PlaneGeometry(w,h),basico(0xffffff,{map:t,transparent:true,depthTest:false,fog:false}),x,y,z);m.renderOrder=8;let antes;
+ m.escrever=(linhas,bg='#1d1440e6')=>{const k=linhas+bg;if(k===antes)return;antes=k;const g=c.getContext('2d'),lh=c.height/(linhas.length+.4);
+  g.clearRect(0,0,c.width,c.height);g.fillStyle=bg;g.fillRect(0,0,c.width,c.height);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.font=`bold ${lh*.6}px system-ui`;
+  linhas.forEach((l,i)=>g.fillText(l,c.width/2,lh*(i+.7),c.width-16));t.needsUpdate=true};return m}
+const menu=painel(3.6,.8,0,2.8,-4.5),hud=painel(3,.45,0,3.6,-8);
+const cancoes=[0,1,2].map(i=>painel(2.1,.42,-1.1,2.05-i*.48,-4.2)),importar=painel(1.7,.6,1.15,1.85,-4.2),mais=painel(1.7,.42,1.15,1.2,-4.2);
+const botoes=[0,1,2].map(i=>painel(1.15,.5,(i-1)*1.35,.45,-4.2)),todos=[...cancoes,importar,mais,...botoes];
+const ret=add(new T.RingGeometry(.018,.028,24),basico(0xffffff,{depthTest:false,fog:false}),0,0,-2,cam);ret.renderOrder=10;
+
+/* áudio e detecção de batida */
+let ac,musica,fonte,nomeMusica='';
+function demo(){const sr=ac.sampleRate,b=ac.createBuffer(1,sr*48,sr),d=b.getChannelData(0),notas=[55,55,65,49];
+ for(let i=0;i<d.length;i++){const t=i/sr,u=t%.5,m=(t+.25)%.5;
+  d[i]=Math.sin(6.283*(50*u+4*(1-Math.exp(-u*25))))*Math.exp(-u*14)*.8+(R()*2-1)*Math.exp(-m*60)*.15+Math.sin(6.283*notas[Math.floor(t/4)%4]*2*t)*.12}
+ return b}
+function batidas(buf,folga){const d=buf.getChannelData(0),sr=buf.sampleRate,hop=1024,n=Math.floor(d.length/hop),f=new Float32Array(n),k=1-Math.exp(-6.283*150/sr);
+ let lp=0,pg=0,pa=0;
+ for(let i=0;i<n;i++){let g=0,a=0;for(let j=i*hop;j<(i+1)*hop;j++){lp+=k*(d[j]-lp);g+=lp*lp;const h=d[j]-lp;a+=h*h}
+  g=Math.sqrt(g/hop);a=Math.sqrt(a/hop);f[i]=Math.max(0,g-pg)+.5*Math.max(0,a-pa);pg=g;pa=a}
+ const J=Math.round(.7*sr/hop),saida=[];let ult=-9;
+ for(let i=1;i<n-1;i++){if(f[i]<f[i-1]||f[i]<f[i+1])continue;let s=0,c=0;for(let j=Math.max(0,i-J);j<Math.min(n,i+J);j++){s+=f[j];c++}
+  const t=i*hop/sr;if(f[i]>s/c*1.7+.004&&t-ult>=folga){saida.push(t);ult=t}}
+ if(saida.length<10)for(let t=1;t<buf.duration;t+=folga*2)saida.push(t);
+ return saida}
+/* músicas importadas ficam salvas no celular */
+const banco=()=>new Promise((ok,no)=>{const r=indexedDB.open('batida',1);r.onupgradeneeded=()=>r.result.createObjectStore('m');r.onsuccess=()=>ok(r.result);r.onerror=no});
+async function guardar(f){const d=await banco();return new Promise(ok=>{const t=d.transaction('m','readwrite');t.objectStore('m').put(f,f.name);t.oncomplete=t.onerror=ok})}
+async function salvas(){const d=await banco();return new Promise(ok=>{const r=d.transaction('m').objectStore('m').getAll();r.onsuccess=()=>ok(r.result);r.onerror=()=>ok([])})}
+
+/* jogo */
+let estado,tempos=[],prox=0,blocos=[],cacos=[],inicio=0,pontos=0,combo=0,acertos=0,col=1,lin=1,dwell=0,sobre=-1,trava=true,chao=0,girar=true;
+const geo=new T.BoxGeometry(.48,.48,.48),borda=new T.EdgesGeometry(geo),branco=new T.LineBasicMaterial({color:0xffffff});
+function limpar(){[...blocos,...cacos].forEach(o=>mundo.remove(o));blocos=[];cacos=[]}
+const DEMO={name:'Batida de demonstração'},NIVEIS=['Fácil','Normal','Difícil'],CORES=['#1f8a55','#2b5fd9','#c22f63'];
+let lista=[DEMO],escolhida=DEMO,pagina=0,carregando=false,titulo='';
+function opcao(b,texto,cor,acao){b.visible=true;b.acao=acao;b.escrever([texto],cor)}
+function montarMenu(){todos.forEach(b=>b.visible=false);menu.visible=true;menu.escrever([titulo,escolhida.name]);
+ cancoes.forEach((b,i)=>{const f=lista[pagina*3+i];if(f)opcao(b,f.name.slice(0,26),f===escolhida?'#c22f63':'#2a2056',()=>escolher(f))});
+ opcao(importar,'Importar música','#8e3fe0',abrirImportar);
+ if(lista.length>3)opcao(mais,'Mais músicas ›','#2a2056',()=>{pagina=(pagina+1)%Math.ceil(lista.length/3);montarMenu()});
+ botoes.forEach((b,i)=>opcao(b,NIVEIS[i],CORES[i],()=>comecar(i)))}
+async function escolher(f){carregando=true;menu.escrever(['Carregando…',f.name]);
+ try{musica=f===DEMO?demo():await ac.decodeAudioData(await f.arrayBuffer());escolhida=f;titulo='Olhar na Batida'}
+ catch(e){titulo='Não consegui ler o som'}
+ carregando=false;if(estado==='menu')montarMenu()}
+function mostrar(t){estado='menu';titulo=t;limpar();if(fonte){fonte.stop();fonte=null}hud.visible=false;trava=true;girar=true;montarMenu()}
+/* gravando=true impede que a central feche o jogo com o celular na mão */
+function abrirImportar(){estado='importar';window.gravando=true;$('recado').textContent='';$('importar').style.display='flex'}
+function comecar(nivel){tempos=batidas(musica,[.75,.5,.32][nivel]);prox=pontos=combo=acertos=0;limpar();
+ fonte=ac.createBufferSource();fonte.buffer=musica;fonte.connect(ac.destination);inicio=ac.currentTime+3;fonte.start(inicio);
+ estado='jogo';menu.visible=false;todos.forEach(b=>b.visible=false);hud.visible=true}
+function criar(t){const passo=()=>Math.floor(R()*3)-1;col=Math.max(0,Math.min(3,col+passo()));lin=Math.max(0,Math.min(2,lin+passo()));
+ const cor=col<2?0xff3d81:0x2ec5ff,b=add(geo,basico(cor),(col-1.5)*.75,1.05+lin*.55,-30);b.add(new T.LineSegments(borda,branco));Object.assign(b,{t,cor});blocos.push(b)}
+function quebrar(b){combo++;acertos++;pontos+=100*Math.min(4,1+Math.floor(combo/10));
+ for(let i=0;i<6;i++){const c=add(geo,b.material,b.position.x,b.position.y,b.position.z);c.scale.setScalar(.3);c.v=V(R()-.5,R()-.3,R()-.5).multiplyScalar(5);c.vida=.45;cacos.push(c)}
+ const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime;o.frequency.value=1200;g.gain.setValueAtTime(.12,n);g.gain.exponentialRampToValueAtTime(.001,n+.08);o.connect(g).connect(ac.destination);o.start(n);o.stop(n+.08)}
+
+let ori=null,mx=0,my=0;
+const eu=new T.Euler(),q1=new T.Quaternion(-Math.SQRT1_2,0,0,Math.SQRT1_2),q0=new T.Quaternion();
+addEventListener('deviceorientation',e=>{if(e.alpha!==null)ori=e});
+addEventListener('pointermove',e=>{if(e.buttons){mx-=e.movementX*.005;my=Math.max(-1.4,Math.min(1.4,my-e.movementY*.005))}});
+function olhar(){if(!ori){cam.rotation.set(my,mx,0,'YXZ');return}
+ const r=Math.PI/180,o=((screen.orientation&&screen.orientation.angle)??window.orientation??0)*r;
+ eu.set(ori.beta*r,ori.alpha*r,-ori.gamma*r,'YXZ');
+ cam.quaternion.setFromEuler(eu).multiply(q1).multiply(q0.setFromAxisAngle(V(0,0,1),-o))}
+
+const fwd=V(0,0,-1),dir=V(),ray=new T.Raycaster();let ultimo=0;
+const angulo=o=>fwd.angleTo(o.getWorldPosition(dir).sub(cam.position));
+function quadro(tm){const dt=Math.min((tm-ultimo)/1000,.05)||0;ultimo=tm;olhar();cam.updateMatrixWorld();fwd.set(0,0,-1).applyQuaternion(cam.quaternion);ret.scale.setScalar(1);
+ if(estado==='importar')return;
+ if(estado!=='jogo'){
+  /* o menu vem para a frente; a pista fica virada para onde você começar */
+  const yaw=Math.atan2(fwd.x,-fwd.z),dif=Math.atan2(Math.sin(yaw+mundo.rotation.y),Math.cos(yaw+mundo.rotation.y));
+  if((girar&&ori)||Math.abs(dif)>1.1){mundo.rotation.y=-yaw;girar=false}
+  mundo.updateMatrixWorld();
+  ray.set(cam.position,fwd);const hit=ray.intersectObjects(todos.filter(b=>b.visible))[0],o=hit?hit.object:null;
+  if(!o)trava=false;dwell=o&&!trava&&!carregando&&o===sobre?dwell+dt:0;sobre=o;ret.scale.setScalar(1+dwell*2);
+  if(dwell>1.5){dwell=0;trava=true;o.acao()}}
+ else{mundo.updateMatrixWorld();
+  const s=ac.currentTime-inicio;
+  while(prox<tempos.length&&tempos[prox]-s<2.9)criar(tempos[prox++]);
+  for(const b of[...blocos]){const falta=b.t-s,pode=Math.abs(falta)<.3;b.position.z=-3.5-falta*9;
+   b.material.color.set(b.cor).multiplyScalar(pode?1:.45);
+   const acertou=pode&&angulo(b)<.11;
+   if(acertou)quebrar(b);else if(falta<-.3)combo=0;else continue;
+   mundo.remove(b);blocos.splice(blocos.indexOf(b),1)}
+  hud.escrever([`${pontos} pts   Combo ${combo}   ${Math.max(0,Math.min(100,Math.round(s/musica.duration*100)))}%`]);
+  chao=fwd.y<-.85?chao+dt:0;
+  if(chao>1.5){chao=0;estado='pausa';ac.suspend();menu.escrever(['Pausado']);menu.visible=true;trava=true;
+   opcao(botoes[1],'Continuar','#2b5fd9',()=>{ac.resume();estado='jogo';menu.visible=false;todos.forEach(b=>b.visible=false)});
+   opcao(botoes[0],'Músicas','#8e3fe0',()=>{ac.resume();mostrar('Olhar na Batida')})}
+  if(s>musica.duration+1)mostrar(`Fim: ${pontos} pts, ${acertos} de ${tempos.length} blocos`)}
+ for(const c of[...cacos]){c.position.addScaledVector(c.v,dt);c.rotation.x+=dt*8;c.vida-=dt;if(c.vida<=0){mundo.remove(c);cacos.splice(cacos.indexOf(c),1)}}
+ const w=innerWidth/2,h=innerHeight;rd.setScissorTest(true);
+ for(const s of[-1,1]){const x=s<0?0:w;rd.setViewport(x,0,w,h);rd.setScissor(x,0,w,h);
+  eye.copy(cam,false);eye.aspect=w/h;eye.updateProjectionMatrix();eye.translateX(s*.032);eye.updateMatrixWorld();rd.render(scene,eye)}}
+
+$('entrar').onclick=async()=>{const botao=$('entrar');botao.disabled=true;botao.textContent='Carregando…';
+ ac=new(window.AudioContext||window.webkitAudioContext)();ac.resume();
+ try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch(e){}
+ try{await document.documentElement.requestFullscreen();await screen.orientation.lock('landscape')}catch(e){}
+ try{await navigator.wakeLock.request('screen')}catch(e){}
+ try{lista=[...await salvas(),DEMO]}catch(e){}
+ $('inicio').remove();resize();await escolher(lista[0]);if(!musica){musica=demo();escolhida=DEMO}
+ mostrar('Olhar na Batida');rd.setAnimationLoop(quadro)};
+$('arq').onchange=async e=>{const fs=[...e.target.files];if(!fs.length)return;$('recado').textContent='Importando…';
+ for(const f of fs){try{await guardar(f)}catch(x){}lista=[f,...lista.filter(m=>m.name!==f.name)]}
+ pagina=0;await escolher(fs[0]);e.target.value='';
+ $('recado').textContent=escolhida===fs[0]?`Pronto: ${fs[0].name}. Toque em Voltar ao VR`:'Não consegui ler o som deste arquivo'};
+$('voltar').onclick=async()=>{$('importar').style.display='none';window.gravando=false;
+ try{await document.documentElement.requestFullscreen();await screen.orientation.lock('landscape')}catch(e){}
+ ac.resume();mostrar('Olhar na Batida')};
+</script>
+<script src="voltar.js"></script>
+</body>
+</html>
