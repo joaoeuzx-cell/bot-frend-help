@@ -1,251 +1,30 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-  <title>Teste v3 - Dock VR</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-
-    html, body {
-      height: 100%;
-      background: #17181c;
-      color: #f2f3f5;
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      overflow: hidden;
-      user-select: none;
-      -webkit-user-select: none;
-    }
-
-    #olhos { display: flex; height: 100%; width: 100%; }
-
-    .olho {
-      flex: 1;
-      position: relative;
-      overflow: hidden;
-      background: radial-gradient(circle at center, #23252b 0%, #17181c 100%);
-    }
-
-    .camera {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      opacity: 0.22;
-      pointer-events: none;
-    }
-
-    .reticle {
-      position: absolute;
-      top: 50%; left: 50%;
-      width: 14px; height: 14px;
-      margin: -7px 0 0 -7px;
-      border: 2px solid rgba(255, 255, 255, 0.85);
-      border-radius: 50%;
-      pointer-events: none;
-      z-index: 200;
-    }
-
-    .progresso {
-      position: absolute;
-      top: 50%; left: 50%;
-      width: 40px; height: 40px;
-      margin: -20px 0 0 -20px;
-      pointer-events: none;
-      z-index: 199;
-    }
-    .progresso circle {
-      fill: none;
-      stroke: #2874f0;
-      stroke-width: 4;
-      stroke-linecap: round;
-      transform: rotate(-90deg);
-      transform-origin: center;
-    }
-
-    .status {
-      position: absolute;
-      top: 8%;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 90%;
-      text-align: center;
-      font-size: 16px;
-      opacity: 0.9;
-      z-index: 10;
-    }
-
-    /* Janelas de apps, lado a lado, acima do dock */
-    .janela {
-      position: absolute;
-      top: 18%;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 82%;
-      max-height: 40%;
-      overflow: auto;
-      padding: 18px;
-      background: #23252b;
-      border-radius: 20px;
-      display: none;
-      z-index: 60;
-    }
-    .janela.aberta { display: block; }
-    .janela h3 { font-size: 20px; margin-bottom: 10px; }
-    .janela p { color: #a3a7b0; font-size: 15px; margin-bottom: 12px; }
-
-    .botao {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 52px;
-      height: 46px;
-      padding: 0 14px;
-      margin: 4px 6px 4px 0;
-      border-radius: 14px;
-      background: #2f323a;
-      color: #f2f3f5;
-      font-size: 18px;
-      cursor: pointer;
-      position: relative;
-      overflow: hidden;
-    }
-    .botao.hover { background: #35507f; }
-    .botao .fill {
-      position: absolute;
-      left: 0; bottom: 0;
-      height: 4px;
-      width: 0%;
-      background: #2874f0;
-    }
-
-    /* Dock flutuante, solto no meio inferior da visão */
-    .dock {
-      position: absolute;
-      top: 70%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      display: flex;
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
-      transition: left 0.05s linear, top 0.05s linear;
-      gap: 12px;
-      align-items: center;
-      padding: 10px 14px;
-      background: rgba(35, 37, 43, 0.92);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 24px;
-      z-index: 80;
-      white-space: nowrap;
-    }
-    .dock.oculto { display: none; }
-    .dock .sep {
-      width: 1px;
-      height: 48px;
-      background: rgba(255, 255, 255, 0.15);
-      margin: 0 4px;
-    }
-    .app {
-      width: 68px;
-      height: 68px;
-      border-radius: 16px;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      background: #2f323a;
-      font-size: 26px;
-      cursor: pointer;
-      position: relative;
-      transition: transform 0.15s, background 0.15s;
-    }
-    .app small { font-size: 11px; margin-top: 3px; color: #a3a7b0; }
-    .app.hover { background: #35507f; transform: scale(1.12); }
-    .app.ativo { outline: 2px solid #2874f0; }
-    .app .fill {
-      position: absolute;
-      left: 0; bottom: 0;
-      height: 4px;
-      width: 0%;
-      background: #2874f0;
-      border-radius: 0 0 16px 16px;
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Central RV</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1020;color:#eef1ff;font-family:system-ui,sans-serif;touch-action:none;user-select:none}
+canvas{display:block}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2;background:#000}
+#inicio{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px;background:#0b1020;z-index:4}
+button{font:inherit;font-size:1.2rem;margin-top:12px;padding:12px 28px;border:0;border-radius:40px;background:#ffd27a;color:#0b1020}
+.aviso{display:none;position:fixed;top:44%;left:10%;width:30%;padding:10px;text-align:center;background:#000d;border-radius:12px;z-index:3;pointer-events:none}
+.aviso.d{left:60%}
+</style>
 </head>
 <body>
-
-<div id="olhos">
-
-  <!-- OLHO ESQUERDO -->
-  <div class="olho" data-olho="0">
-    <video class="camera" autoplay playsinline muted></video>
-    <div class="status">Olhe para um ícone e segure para abrir.</div>
-    <div class="janela" data-app="ajustes">
-      <h3>Ajustes</h3>
-      <p>Tempo para ativar pelo olhar: <span class="tempo-valor">1,5</span> s</p>
-      <div class="botao" data-acao="menos">−0,5 s</div>
-      <div class="botao" data-acao="mais">+0,5 s</div>
-    </div>
-    <div class="janela" data-app="fotos">
-      <h3>Fotos e vídeos</h3>
-      <p>Escolha um arquivo do aparelho.</p>
-      <div class="botao" data-acao="escolher">Escolher arquivo</div>
-      <input type="file" class="arquivo" accept="image/*,video/*" hidden>
-    </div>
-    <div class="janela" data-app="web">
-      <h3>Web</h3>
-      <p>Abre o navegador em uma nova aba.</p>
-      <div class="botao" data-acao="abrirWeb">Abrir Google</div>
-    </div>
-    <div class="reticle"></div>
-    <svg class="progresso" viewBox="0 0 40 40">
-      <circle class="anel" cx="20" cy="20" r="17" stroke-dasharray="106.8" stroke-dashoffset="106.8"></circle>
-    </svg>
-    <div class="dock">
-      <div class="app" data-id="web"><span>🌐</span><small>Web</small><div class="fill"></div></div>
-      <div class="app" data-id="ajustes"><span>⚙️</span><small>Ajustes</small><div class="fill"></div></div>
-      <div class="app" data-id="fotos"><span>🖼️</span><small>Fotos e vídeos</small><div class="fill"></div></div>
-      <div class="sep"></div>
-      <div class="app" data-id="central"><span>🥽</span><small>Central RV</small><div class="fill"></div></div>
-    </div>
-  </div>
-
-  <!-- OLHO DIREITO -->
-  <div class="olho" data-olho="1">
-    <video class="camera" autoplay playsinline muted></video>
-    <div class="status">Olhe para um ícone e segure para abrir.</div>
-    <div class="janela" data-app="ajustes">
-      <h3>Ajustes</h3>
-      <p>Tempo para ativar pelo olhar: <span class="tempo-valor">1,5</span> s</p>
-      <div class="botao" data-acao="menos">−0,5 s</div>
-      <div class="botao" data-acao="mais">+0,5 s</div>
-    </div>
-    <div class="janela" data-app="fotos">
-      <h3>Fotos e vídeos</h3>
-      <p>Escolha um arquivo do aparelho.</p>
-      <div class="botao" data-acao="escolher">Escolher arquivo</div>
-      <input type="file" class="arquivo" accept="image/*,video/*" hidden>
-    </div>
-    <div class="janela" data-app="web">
-      <h3>Web</h3>
-      <p>Abre o navegador em uma nova aba.</p>
-      <div class="botao" data-acao="abrirWeb">Abrir Google</div>
-    </div>
-    <div class="reticle"></div>
-    <svg class="progresso" viewBox="0 0 40 40">
-      <circle class="anel" cx="20" cy="20" r="17" stroke-dasharray="106.8" stroke-dashoffset="106.8"></circle>
-    </svg>
-    <div class="dock">
-      <div class="app" data-id="web"><span>🌐</span><small>Web</small><div class="fill"></div></div>
-      <div class="app" data-id="ajustes"><span>⚙️</span><small>Ajustes</small><div class="fill"></div></div>
-      <div class="app" data-id="fotos"><span>🖼️</span><small>Fotos e vídeos</small><div class="fill"></div></div>
-      <div class="sep"></div>
-      <div class="app" data-id="central"><span>🥽</span><small>Central RV</small><div class="fill"></div></div>
-    </div>
-  </div>
-
+<div id="inicio">
+  <h1>Central RV</h1>
+  <p>Toque uma vez e coloque o celular no VR box.</p>
+  <p>Olhe para um cartão para abrir.<br>Deite a cabeça sobre o ombro por 2 segundos para voltar.</p>
+  <button id="entrar">Entrar</button>
 </div>
+<div class="aviso"></div><div class="aviso d"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="central-apps-20261227a.js"></script>
+<script src="central-apps-20261227b.js"></script>
 
-<script src="dock-movimento-20261227.js"></script>
 </body>
 </html>
