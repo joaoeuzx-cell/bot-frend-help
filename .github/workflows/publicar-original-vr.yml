@@ -1,0 +1,24 @@
+name: Publicar HTML original
+on:
+  push:
+    branches: [atualizar-barra-original-2056]
+permissions:
+  contents: write
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Substituir arquivo exatamente
+        run: |
+          test "$(git rev-parse HEAD)" = 01c1a8ae92a4b77148274f6aee181d5825470b77
+          curl -fsSL 'https://drive.google.com/uc?export=download&id=1G_Eqwgz6PbAjol2HpAOYOpWX6F_gUdIv' -o barra-tarefas-vr/index.html
+          echo '36b59a360fa951e93bdde56807106748725510f325b5952bd2c756275aabecd7  barra-tarefas-vr/index.html' | sha256sum -c -
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add barra-tarefas-vr/index.html
+          git commit -m 'Atualizar Central RV com HTML original'
+          git push origin HEAD:main
