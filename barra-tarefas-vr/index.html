@@ -33,6 +33,7 @@ button{font:inherit;font-size:1.2rem;margin-top:12px;padding:12px 28px;border:0;
   </div>
  </div>
 </div>
+<div id="toque" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:9998;align-items:center;justify-content:center;color:#fff;font-size:26px;font-family:system-ui;text-align:center;padding:20px">Toque na tela para continuar</div>
 <script>
 /* SEUS PROJETOS: uma linha para cada um, com o arquivo na mesma pasta */
 const FAROL=[
@@ -53,9 +54,23 @@ const T=THREE,V=(x,y,z)=>new T.Vector3(x,y,z),R=Math.random;
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(75,1,.1,200),eye=cam.clone();
 const rd=new T.WebGLRenderer({antialias:true});
 rd.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.prepend(rd.domElement);
-const resize=()=>rd.setSize(innerWidth,innerHeight);addEventListener('resize',resize);resize();
+const resize=()=>{
+ const pt=innerHeight>innerWidth;
+ const W=pt?innerHeight:innerWidth,H=pt?innerWidth:innerHeight;
+ rd.setSize(W,H);
+ const c=rd.domElement;
+ if(pt){
+   c.style.position='fixed';c.style.width=W+'px';c.style.height=H+'px';
+   c.style.left=((innerWidth-W)/2)+'px';c.style.top=((innerHeight-H)/2)+'px';
+   c.style.transform='rotate(90deg)';
+ }else{
+   c.style.position='';c.style.width=W+'px';c.style.height=H+'px';
+   c.style.left='';c.style.top='';c.style.transform='';
+ }
+};
+addEventListener('resize',resize);resize();
 scene.background=new T.Color(0x0b1020);scene.add(cam);cam.position.set(0,1.6,0);
-scene.add(new T.GridHelper(80,80,0x3a4a8a,0x1c2550));
+const grade=new T.GridHelper(80,80,0x3a4a8a,0x1c2550);scene.add(grade);
 const pts=[];for(let i=0;i<600;i++){const a=R()*6.283,h=.05+R()*1.4;pts.push(Math.cos(a)*Math.cos(h)*90,Math.sin(h)*90,Math.sin(a)*Math.cos(h)*90)}
 const sg=new T.BufferGeometry();sg.setAttribute('position',new T.Float32BufferAttribute(pts,3));
 scene.add(new T.Points(sg,new T.PointsMaterial({color:0xcfd8ff,size:1.5,sizeAttenuation:false})));
@@ -93,10 +108,17 @@ let ori=null,mx=0,my=0;
 const eu=new T.Euler(),q1=new T.Quaternion(-Math.SQRT1_2,0,0,Math.SQRT1_2),q0=new T.Quaternion();
 addEventListener('deviceorientation',e=>{if(e.alpha!==null)ori=e});
 addEventListener('pointermove',e=>{if(e.buttons){mx-=e.movementX*.005;my=Math.max(-1.4,Math.min(1.4,my-e.movementY*.005))}});
+let sA=null,sB=0,sG=0;
 function look(){if(!ori){cam.rotation.set(my,mx,0,'YXZ');return}
  const r=Math.PI/180,o=((screen.orientation&&screen.orientation.angle)??window.orientation??0)*r;
- eu.set(ori.beta*r,ori.alpha*r,-ori.gamma*r,'YXZ');
- cam.quaternion.setFromEuler(eu).multiply(q1).multiply(q0.setFromAxisAngle(V(0,0,1),-o))}
+ if(sA===null){sA=ori.alpha;sB=ori.beta;sG=ori.gamma||0}
+ const dA=((ori.alpha-sA+540)%360)-180;
+ sA+=dA*.25;sB+=(ori.beta-sB)*.25;sG+=((ori.gamma||0)-sG)*.25;
+ eu.set(sB*r,sA*r,-sG*r,'YXZ');
+ cam.quaternion.setFromEuler(eu).multiply(q1).multiply(q0.setFromAxisAngle(V(0,0,1),-o));
+ const f=V(0,0,-1).applyQuaternion(cam.quaternion);
+ if(Math.abs(f.y)<.97){cam.up.set(0,1,0);cam.lookAt(cam.position.x+f.x,cam.position.y+f.y,cam.position.z+f.z)}
+}
 
 /* abrir e fechar projetos sem sair da tela cheia */
 let app=null,tilt=0,dwell=0,hover=null,lock=true,lost=0,ready=false,last=0,texto='';
@@ -129,14 +151,14 @@ function frame(t){const dt=Math.min((t-last)/1000,.05)||0;last=t;look();olharJan
  const agora=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+(bat?`  ·  Bateria ${Math.round(bat.level*100)}%`:'');
  if(agora!==texto){texto=agora;status.draw(agora,null,'#1c2550','#eef1ff')}
  cam.updateMatrixWorld();
- const w=innerWidth/2,h=innerHeight;rd.setScissorTest(true);
+ const sz=rd.getSize(new T.Vector2());const w=sz.x/2,h=sz.y;rd.setScissorTest(true);
  for(const s of[-1,1]){const x=s<0?0:w;rd.setViewport(x,0,w,h);rd.setScissor(x,0,w,h);
   eye.copy(cam,false);eye.aspect=w/h;eye.updateProjectionMatrix();eye.translateX(s*.032);eye.updateMatrixWorld();rd.render(scene,eye)}}
 
 /* ===== janelas flutuantes (Web, Fotos, Ajustes) ===== */
 const JANELAS=[];
 
-const TAM={editor:[2.4,1.6],ajustes:[1.6,1.1],fotos:[2.4,1.6]};
+const TAM={clip:[2.4,1.4],editor:[2.4,1.6],ajustes:[1.6,1.1],fotos:[2.4,1.6]};
 const PPM=400;
 const SITES={g:'https://www.google.com',yt:'https://www.youtube.com',wiki:'https://pt.wikipedia.org',webxr:'https://immersive-web.github.io/webxr-samples/'};
 let DWELL_TEMPO=1.6;
@@ -258,6 +280,13 @@ async function exportar(){
   desenharJanelas();
 }
 
+let acaoToque=null;
+function pedirToque(f){acaoToque=f;document.getElementById('toque').style.display='flex'}
+document.getElementById('toque').addEventListener('click',()=>{
+  const f=acaoToque;acaoToque=null;
+  document.getElementById('toque').style.display='none';
+  if(f)f();
+});
 function botao(j,x0,y0,w0,h0,rotulo,id,cor){
   const x=j.c.getContext('2d');
   x.beginPath();x.roundRect(x0,y0,w0,h0,28);x.fillStyle=cor||'#2f323a';x.fill();
@@ -272,7 +301,7 @@ function desenharJanela(j){
   x.beginPath();x.roundRect(0,0,W,H,40);x.fillStyle='#1c2033';x.fill();
   x.fillStyle='#eef1ff';x.textAlign='center';x.textBaseline='middle';
   x.font='bold 40px system-ui';
-  x.fillText({editor:'Editor',ajustes:'Ajustes',fotos:'Fotos e vídeos'}[j.tipo],W/2,50);
+  x.fillText({clip:'Clipe',editor:'Editor',ajustes:'Ajustes',fotos:'Fotos e vídeos'}[j.tipo],W/2,50);
   j.botoes=[];
   botao(j,W-110,14,90,72,'✕','fechar','#2f323a');
 
@@ -284,8 +313,6 @@ function desenharJanela(j){
   }
   if(j.tipo==='editor'){
     botao(j,40,110,260,90,'Importar','importar','#2874f0');
-    botao(j,320,110,220,90,'Texto','texto','#2f323a');
-    botao(j,560,110,300,90,'Exportar','exportar','#2874f0');
     x.fillStyle='#a3a7b0';x.font='26px system-ui';x.textAlign='center';x.textBaseline='middle';
     x.fillText(estado||'Importe vídeos e toque em um clipe',W/2,225);
     if(!clips.length){
@@ -307,6 +334,22 @@ function desenharJanela(j){
       x.fillText((c.erro?'erro '+c.codigo:fmtTempo(c.dur))+(c.textos.length?'  · '+c.textos.length+' texto(s)':''),x0+100,y0+170);
       j.botoes.push({x:x0,y:y0,w:200,h:120,id:'clip',i});
     });
+  }
+  if(j.tipo==='clip'){
+    const c=clips[j.clipIdx];
+    if(!c){x.fillStyle='#a3a7b0';x.font='32px system-ui';x.textAlign='center';x.fillText('Clipe removido',W/2,300)}
+    else{
+      x.fillStyle='#eef1ff';x.font='34px system-ui';x.textAlign='center';x.textBaseline='middle';
+      x.fillText(c.nome.slice(0,40),W/2,115);
+      botao(j,40,160,200,100,'Texto','texto-clip','#2874f0');
+      botao(j,260,160,200,100,'Cortar','cortar-clip','#2f323a');
+      botao(j,480,160,200,100,'Áudio','audio-clip','#2f323a');
+      botao(j,700,160,200,100,'Remover','remover-clip','#7a2a2a');
+      x.fillStyle='#a3a7b0';x.font='28px system-ui';x.textAlign='left';
+      x.fillText(c.textos.length?'Textos:':'Nenhum texto neste clipe.',60,320);
+      c.textos.slice(0,6).forEach((tx,k)=>{x.fillStyle='#eef1ff';x.fillText('• '+tx.t.slice(0,40),60,370+k*44)});
+      x.textAlign='center';
+    }
   }
   if(j.tipo==='fotos'){
     botao(j,40,110,300,90,'Escolher fotos','escolher','#2874f0');
@@ -340,9 +383,9 @@ function desenharBarra(j){
 
 function desenharJanelas(){JANELAS.forEach(j=>{desenharJanela(j);desenharBarra(j)})}
 
-function abrirJanela(tipo){
-  if(JANELAS.some(q=>q.tipo===tipo))return;
-  const j=criarJanela(tipo);
+function abrirJanela(tipo,idx){
+  if(tipo==='clip'){JANELAS.filter(q=>q.tipo==='clip').forEach(fecharJanela)}else if(JANELAS.some(q=>q.tipo===tipo))return;
+  const j=criarJanela(tipo);j.clipIdx=idx;
   const f=V(0,0,-1).applyQuaternion(cam.quaternion);f.y=0;f.normalize();
   j.grupo.position.copy(cam.position).addScaledVector(f,2.6);
   j.grupo.position.y=1.0;
@@ -359,11 +402,15 @@ function acaoJanela(j,id,i){
   if(id==='fechar')fecharJanela(j);
   else if(id==='menos'){DWELL_TEMPO=Math.max(.5,DWELL_TEMPO-.5);desenharJanelas()}
   else if(id==='mais'){DWELL_TEMPO=Math.min(4,DWELL_TEMPO+.5);desenharJanelas()}
-  else if(id==='escolher')fileIn.click();
-  else if(id==='importar')editorIn.click();
+  else if(id==='escolher')pedirToque(()=>fileIn.click());
+  else if(id==='importar')pedirToque(()=>editorIn.click());
   else if(id==='texto')abrirFormTexto();
-  else if(id==='exportar')exportar();
-  else if(id==='clip')selecionarClip(i);
+  else if(id==='exportar')pedirToque(exportar);
+  else if(id==='clip'){selecionarClip(i);abrirJanela('clip',i)}
+  else if(id==='texto-clip'){sel=j.clipIdx;abrirFormTexto()}
+  else if(id==='cortar-clip'){estado='Cortar: em breve';desenharJanelas()}
+  else if(id==='audio-clip'){estado='Áudio: em breve';desenharJanelas()}
+  else if(id==='remover-clip'){clips.splice(j.clipIdx,1);sel=-1;fecharJanela(j);desenharJanelas()}
   else if(id==='foto')window.open(j.imgs[i].src,'_blank');
   else if(SITES[id])window.open(SITES[id],'_blank');
 }
@@ -439,9 +486,10 @@ document.getElementById('entrar').onclick=async()=>{
  try{ac=new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
  try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch(e){}
  try{await document.documentElement.requestFullscreen();await screen.orientation.lock('landscape')}catch(e){}
+ try{resize()}catch(e){}
  try{await navigator.wakeLock.request('screen')}catch(e){}
  if(navigator.getBattery)navigator.getBattery().then(b=>bat=b);
- try{const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});const v=document.createElement('video');v.srcObject=st;v.muted=true;v.playsInline=true;v.autoplay=true;v.style.display='none';document.body.append(v);await v.play();scene.background=new T.VideoTexture(v)}catch(e){}
+ try{const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});const v=document.createElement('video');v.srcObject=st;v.muted=true;v.playsInline=true;v.autoplay=true;v.style.display='none';document.body.append(v);await v.play();scene.background=new T.VideoTexture(v);grade.visible=false}catch(e){}
  document.getElementById('inicio').remove();resize();mostrar(APPS);rd.setAnimationLoop(frame)};
 </script>
 </body>
