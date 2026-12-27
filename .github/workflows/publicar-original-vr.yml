@@ -1,0 +1,24 @@
+name: Publicar HTML original
+on:
+  push:
+    branches: [publicar-original-vr-20261227]
+permissions:
+  contents: write
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Substituir arquivo exatamente
+        run: |
+          test "$(git rev-parse HEAD)" = f4d6955226c971d39b8570b81bea5475bdb55a20
+          curl -fsSL 'https://drive.google.com/uc?export=download&id=1SiJ_nkq9eFa0Lruw3_pmnt8e5WxGc62q' -o barra-tarefas-vr/index.html
+          echo 'b012ddb2a24c7853cc80adbab57b3e3326f89771e5da51e241ad567da5601488  barra-tarefas-vr/index.html' | sha256sum -c -
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add barra-tarefas-vr/index.html
+          git commit -m 'Publicar HTML original da Central RV'
+          git push origin HEAD:main
