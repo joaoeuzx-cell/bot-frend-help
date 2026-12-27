@@ -123,10 +123,12 @@
     /* Dock flutuante, solto no meio inferior da visão */
     .dock {
       position: absolute;
-      bottom: 30%;
+      top: 70%;
       left: 50%;
-      transform: translateX(-50%);
+      transform: translate(-50%, -50%);
       display: flex;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+      transition: left 0.05s linear, top 0.05s linear;
       gap: 12px;
       align-items: center;
       padding: 10px 14px;
@@ -136,6 +138,7 @@
       z-index: 80;
       white-space: nowrap;
     }
+    .dock.oculto { display: none; }
     .dock .sep {
       width: 1px;
       height: 48px;
@@ -243,162 +246,6 @@
 
 </div>
 
-<script>
-  // ===== Configuração =====
-  const HUB_URL = "https://joaoeuzx-cell.github.io/bot-frend-help/central-rv-nova/";
-  const HUB_NAME = "central_rv";     // nome fixo: só o Central RV reaproveita a aba
-  const WEB_URL = "https://www.google.com";
-  let tempoOlhar = 1500;             // ms, ajustável em Ajustes
-  const CIRC = 2 * Math.PI * 17;
-  let hubTab = null;
-
-  // ===== Estado por olho =====
-  const olhos = [...document.querySelectorAll('.olho')].map(el => ({
-    el,
-    status: el.querySelector('.status'),
-    anel: el.querySelector('.anel'),
-    alvo: null,
-    inicio: 0
-  }));
-
-  // ===== Câmera traseira (pedida ao abrir) =====
-  async function pedirCamera() {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' } },
-        audio: false
-      });
-      document.querySelectorAll('.camera').forEach(v => { v.srcObject = stream; });
-    } catch (erro) {
-      olhos.forEach(o => {
-        o.status.innerHTML = 'Câmera não permitida.<br>Olhe para um ícone e segure para abrir.';
-      });
-    }
-  }
-  pedirCamera();
-
-  // ===== Ações =====
-  function abrirJanela(nome) {
-    document.querySelectorAll(`.janela[data-app="${nome}"]`).forEach(j => j.classList.add('aberta'));
-  }
-  function fecharJanelas(exceto) {
-    document.querySelectorAll('.janela').forEach(j => {
-      if (j.dataset.app !== exceto) j.classList.remove('aberta');
-    });
-  }
-  function abrirCentral() {
-    if (hubTab && !hubTab.closed) {
-      hubTab.focus();
-    } else {
-      hubTab = window.open(HUB_URL, HUB_NAME);
-    }
-  }
-  function acaoApp(id) {
-    if (id === 'central') { abrirCentral(); return; }
-    fecharJanelas(id);
-    abrirJanela(id);
-  }
-
-  function acaoBotao(acao, olhoIndex) {
-    if (acao === 'menos') {
-      tempoOlhar = Math.max(500, tempoOlhar - 500);
-      atualizarTempo();
-    } else if (acao === 'mais') {
-      tempoOlhar = Math.min(4000, tempoOlhar + 500);
-      atualizarTempo();
-    } else if (acao === 'abrirWeb') {
-      window.open(WEB_URL, '_blank');
-    } else if (acao === 'escolher') {
-      const input = olhos[olhoIndex].el.querySelector('.arquivo');
-      input.click();
-    }
-  }
-
-  function atualizarTempo() {
-    document.querySelectorAll('.tempo-valor').forEach(s => {
-      s.textContent = (tempoOlhar / 1000).toString().replace('.', ',');
-    });
-  }
-
-  // Arquivo escolhido: mostra imagem ou vídeo dentro do painel de Fotos
-  document.querySelectorAll('.arquivo').forEach(input => {
-    input.addEventListener('change', () => {
-      const f = input.files[0];
-      if (!f) return;
-      const painel = input.closest('.janela');
-      const antigo = painel.querySelector('.midia');
-      if (antigo) antigo.remove();
-      const url = URL.createObjectURL(f);
-      const midia = f.type.startsWith('video') ? document.createElement('video') : document.createElement('img');
-      midia.className = 'midia';
-      midia.src = url;
-      midia.style.maxWidth = '100%';
-      midia.style.maxHeight = '30vh';
-      midia.style.marginTop = '10px';
-      if (midia.tagName === 'VIDEO') { midia.controls = true; midia.playsInline = true; }
-      painel.appendChild(midia);
-    });
-  });
-
-  // ===== Olhar (dwell) por olho =====
-  function alvoNoCentro(olho) {
-    const r = olho.el.getBoundingClientRect();
-    const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    if (!el) return null;
-    return el.closest('.app') || el.closest('.botao');
-  }
-
-  function ativarAlvo(olho, alvo) {
-    alvo.classList.add('ativo');
-    setTimeout(() => alvo.classList.remove('ativo'), 400);
-    const olhoIndex = olhos.indexOf(olho);
-    if (alvo.classList.contains('app')) {
-      acaoApp(alvo.dataset.id);
-    } else {
-      acaoBotao(alvo.dataset.acao, olhoIndex);
-    }
-    olho.status.innerHTML = `Ativado: <b>${alvo.querySelector('small')?.textContent || alvo.textContent.trim()}</b>`;
-  }
-
-  function loop(agora) {
-    olhos.forEach(olho => {
-      const alvo = alvoNoCentro(olho);
-
-      if (alvo !== olho.alvo) {
-        if (olho.alvo) {
-          olho.alvo.classList.remove('hover');
-          olho.alvo.querySelector('.fill').style.width = '0%';
-        }
-        olho.alvo = alvo;
-        olho.inicio = agora;
-        if (alvo) alvo.classList.add('hover');
-        olho.anel.style.strokeDashoffset = CIRC;
-      }
-
-      if (olho.alvo) {
-        const progresso = Math.min((agora - olho.inicio) / tempoOlhar, 1);
-        olho.alvo.querySelector('.fill').style.width = (progresso * 100) + '%';
-        olho.anel.style.strokeDashoffset = CIRC * (1 - progresso);
-
-        if (progresso >= 1) {
-          ativarAlvo(olho, olho.alvo);
-          olho.inicio = agora + 800; // pausa para não repetir sem querer
-        }
-      }
-    });
-    requestAnimationFrame(loop);
-  }
-  requestAnimationFrame(loop);
-
-  // ===== Toque como alternativa =====
-  document.querySelectorAll('.olho').forEach((el, i) => {
-    el.querySelectorAll('.app, .botao').forEach(alvo => {
-      alvo.addEventListener('click', () => {
-        if (alvo.classList.contains('app')) acaoApp(alvo.dataset.id);
-        else acaoBotao(alvo.dataset.acao, i);
-      });
-    });
-  });
-</script>
+<script src="dock-movimento-20261227.js"></script>
 </body>
 </html>
