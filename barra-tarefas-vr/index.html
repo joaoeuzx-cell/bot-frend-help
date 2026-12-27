@@ -89,9 +89,9 @@ dica.draw('Olhe para um cartão para abrir',null,'#1c2550','#eef1ff');
 const ret=new T.Mesh(new T.RingGeometry(.022,.032,24),new T.MeshBasicMaterial({color:0xffffff,depthTest:false,transparent:true}));
 ret.position.z=-2;ret.renderOrder=999;cam.add(ret);
 
-let base=0;let bgPlano=null;let subMenu=null;
+let base=0;let subMenu=null;
 function place(o,ang,r,y){o.position.set(Math.sin(ang)*r,y,-Math.cos(ang)*r);o.lookAt(cam.position)}
-function layout(){const n=cards.length,gap=Math.min(.85,2.6/Math.max(n-1,1)),fx=Math.sin(base),fz=-Math.cos(base),rx=Math.cos(base),rz=Math.sin(base);cards.forEach((c,i)=>{const d=(i-(n-1)/2)*gap;c.position.set(fx*3.2+rx*d,1.6,fz*3.2+rz*d);c.lookAt(cam.position)});place(status,base,3.2,2.95);place(dica,base,3.2,2.45);if(bgPlano){bgPlano.position.set(fx*30,1.6,fz*30);bgPlano.lookAt(0,1.6,0)}}
+function layout(){const n=cards.length,gap=Math.min(.85,2.6/Math.max(n-1,1)),fx=Math.sin(base),fz=-Math.cos(base),rx=Math.cos(base),rz=Math.sin(base);cards.forEach((c,i)=>{const d=(i-(n-1)/2)*gap;c.position.set(fx*3.2+rx*d,1.6,fz*3.2+rz*d);c.lookAt(cam.position)});place(status,base,3.2,2.95);place(dica,base,3.2,2.45);}
 layout();
 /* troca o conjunto de cartões e marca em cinza o que falta na pasta */
 function mostrar(lista){cards.forEach(c=>scene.remove(c));
@@ -108,17 +108,10 @@ let ori=null,mx=0,my=0;
 const eu=new T.Euler(),q1=new T.Quaternion(-Math.SQRT1_2,0,0,Math.SQRT1_2),q0=new T.Quaternion();
 addEventListener('deviceorientation',e=>{if(e.alpha!==null)ori=e});
 addEventListener('pointermove',e=>{if(e.buttons){mx-=e.movementX*.005;my=Math.max(-1.4,Math.min(1.4,my-e.movementY*.005))}});
-let sA=null,sB=0,sG=0;
 function look(){if(!ori){cam.rotation.set(my,mx,0,'YXZ');return}
  const r=Math.PI/180,o=((screen.orientation&&screen.orientation.angle)??window.orientation??0)*r;
- if(sA===null){sA=ori.alpha;sB=ori.beta;sG=ori.gamma||0}
- const dA=((ori.alpha-sA+540)%360)-180;
- sA+=dA*.25;sB+=(ori.beta-sB)*.25;sG+=((ori.gamma||0)-sG)*.25;
- eu.set(sB*r,sA*r,-sG*r,'YXZ');
- cam.quaternion.setFromEuler(eu).multiply(q1).multiply(q0.setFromAxisAngle(V(0,0,1),-o));
- const f=V(0,0,-1).applyQuaternion(cam.quaternion);
- if(Math.abs(f.y)<.97){cam.up.set(0,1,0);cam.lookAt(cam.position.x+f.x,cam.position.y+f.y,cam.position.z+f.z)}
-}
+ eu.set(ori.beta*r,ori.alpha*r,-ori.gamma*r,'YXZ');
+ cam.quaternion.setFromEuler(eu).multiply(q1).multiply(q0.setFromAxisAngle(V(0,0,1),-o))}
 
 /* abrir e fechar projetos sem sair da tela cheia */
 let app=null,tilt=0,dwell=0,hover=null,lock=true,lost=0,ready=false,last=0,texto='';
@@ -204,9 +197,9 @@ function importarClip(f){
   if(clips.length>=12)return;
   const url=URL.createObjectURL(f);
   const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.src=url;
-  const clip={nome:f.name.replace(/\.[^.]+$/,''),url,dur:0,thumb:null,erro:false,textos:[]};
+  const clip={nome:f.name.replace(/\.[^.]+$/,''),url,dur:0,thumb:null,erro:false,textos:[],ini:0,fim:0,vi:2};
   clips.push(clip);
-  v.onloadedmetadata=()=>{clip.dur=v.duration||0;v.currentTime=Math.min(.5,(v.duration||1)/2)};
+  v.onloadedmetadata=()=>{clip.dur=v.duration||0;clip.fim=clip.dur;v.currentTime=Math.min(.5,(v.duration||1)/2)};
   v.onseeked=()=>{
     const c=document.createElement('canvas');c.width=320;c.height=180;
     const x=c.getContext('2d');
@@ -225,6 +218,17 @@ function importarClip(f){
 
 /* ===== Editor: texto e exportação ===== */
 let sel=-1,estado='',exportando=false;
+const FONTES=[['Padrão','system-ui'],['Serif','Georgia, serif'],['Mono','monospace'],['Forte','Impact, sans-serif']];
+const TAMANHOS=[40,56,72,96];
+const CORES=['#ffffff','#ffd21f','#ff4d4d','#4dd2ff'];
+const NOMES_CORES=['Branca','Amarela','Vermelha','Azul'];
+const VOLS=[0,.5,1,1.5,2];
+let trilha=null;
+const audioIn=document.createElement('input');audioIn.type='file';audioIn.accept='audio/*';audioIn.hidden=true;document.body.append(audioIn);
+audioIn.onchange=()=>{const f=audioIn.files[0];if(f){trilha={nome:f.name,url:URL.createObjectURL(f)};estado='Trilha: '+f.name;desenharJanelas()}audioIn.value=''};
+function ultimoTexto(c){return c&&c.textos.length?c.textos[c.textos.length-1]:null}
+function fmtSeg(s){return fmtTempo(s)}
+
 function selecionarClip(i){sel=i;estado='Selecionado: '+clips[i].nome;desenharJanelas()}
 function abrirFormTexto(){
   if(sel<0){estado='Toque em um clipe antes de adicionar texto';desenharJanelas();return}
@@ -232,8 +236,12 @@ function abrirFormTexto(){
   document.getElementById('ft-texto').focus();
 }
 function desenharTextoNoQuadro(cx,textos){
-  cx.textAlign='center';cx.font='bold 56px system-ui';cx.lineWidth=8;cx.strokeStyle='#000';cx.fillStyle='#fff';
-  textos.forEach((tx,k)=>{const y=660-k*70;cx.strokeText(tx.t,640,y);cx.fillText(tx.t,640,y)});
+  cx.textAlign='center';cx.textBaseline='middle';cx.lineWidth=8;cx.strokeStyle='#000';
+  textos.forEach((tx,k)=>{
+    const tam=TAMANHOS[tx.s??1],fonte=FONTES[tx.f??0][1],cor=CORES[tx.c??0];
+    cx.font='bold '+tam+'px '+fonte;cx.fillStyle=cor;
+    const y=660-k*(tam+14);cx.strokeText(tx.t,640,y);cx.fillText(tx.t,640,y);
+  });
 }
 async function exportar(){
   if(exportando)return;
@@ -251,6 +259,14 @@ async function exportar(){
   rec.ondataavailable=e=>{if(e.data.size)partes.push(e.data)};
   rec.start(500);
   try{
+    if(trilha){
+      try{
+        const ab=await (await fetch(trilha.url)).arrayBuffer();
+        const buf=await ac.decodeAudioData(ab);
+        const bs=ac.createBufferSource();bs.buffer=buf;
+        bs.connect(dest);bs.connect(ac.destination);bs.start();
+      }catch(e){}
+    }
     for(let i=0;i<clips.length;i++){
       const c=clips[i];
       if(c.erro)continue;
@@ -258,12 +274,19 @@ async function exportar(){
       const v=document.createElement('video');
       v.src=c.url;v.playsInline=true;
       await new Promise(r=>{v.onloadedmetadata=r;v.onerror=r;v.load()});
-      try{const fonte=ac.createMediaElementSource(v);fonte.connect(dest);fonte.connect(ac.destination)}catch(e){}
+      const inicio=Math.min(c.ini||0,Math.max(0,(v.duration||0)-.5));
+      const fimTrecho=Math.min(c.fim||v.duration,v.duration||c.fim);
+      await new Promise(r=>{v.onseeked=()=>{v.onseeked=null;r()};v.currentTime=inicio;setTimeout(r,800)});
+      try{
+        const fonte=ac.createMediaElementSource(v);
+        const g=ac.createGain();g.gain.value=VOLS[c.vi??2];
+        fonte.connect(g);g.connect(dest);g.connect(ac.destination);
+      }catch(e){}
       await ac.resume();
       await v.play().catch(()=>{});
       await new Promise(resolve=>{
         const quadro=()=>{
-          if(v.ended||v.error){resolve();return}
+          if(v.ended||v.error||v.currentTime>=fimTrecho-.03){resolve();return}
           const s=Math.max(1280/v.videoWidth,720/v.videoHeight);
           const dw=v.videoWidth*s,dh=v.videoHeight*s;
           cx.fillStyle='#000';cx.fillRect(0,0,1280,720);
@@ -271,7 +294,6 @@ async function exportar(){
           desenharTextoNoQuadro(cx,c.textos);
           requestAnimationFrame(quadro);
         };
-        v.onended=resolve;
         quadro();
       });
       v.pause();v.removeAttribute('src');v.load();
@@ -361,18 +383,23 @@ function desenharJanela(j){
   }
   if(j.tipo==='clip'){
     const c=clips[j.clipIdx];
-    const CX=subMenu?366:186,CW=1184-CX;
+    const CX=subMenu?396:186,CW=1184-CX;
+    const tx=ultimoTexto(c);
     sbtn(j,16,110,150,84,'Clipe','side-clipe',subMenu==='clipe');
     sbtn(j,16,210,150,84,'Texto','side-texto',subMenu==='texto');
     sbtn(j,16,310,150,84,'Áudio','side-audio',subMenu==='audio');
     sbtn(j,16,600,150,84,'Exportar','side-exportar',false,'#2874f0');
     if(subMenu){
       const itens={
-        clipe:[['Cortar','sub-clipe-cortar'],['Remover','sub-clipe-remover']],
-        texto:[['+ Novo texto','sub-texto-novo'],['Fonte','sub-texto-fonte'],['Tamanho','sub-texto-tamanho'],['Cor','sub-texto-cor']],
-        audio:[['Volume','sub-audio-volume'],['+ Adicionar','sub-audio-add']]
+        clipe:[['Início −1s','sub-ini-menos'],['Início +1s','sub-ini-mais'],['Fim −1s','sub-fim-menos'],['Fim +1s','sub-fim-mais'],['Remover','sub-clipe-remover']],
+        texto:[['+ Novo texto','sub-texto-novo'],['Fonte: '+(tx?FONTES[tx.f??0][0]:'—'),'sub-texto-fonte'],['Tamanho: '+(tx?TAMANHOS[tx.s??1]:'—'),'sub-texto-tamanho'],['Cor: '+(tx?NOMES_CORES[tx.c??0]:'—'),'sub-texto-cor']],
+        audio:[['Volume: '+Math.round(VOLS[c?c.vi??2:2]*100)+'%','sub-audio-volume'],['+ Adicionar trilha','sub-audio-add'],['Remover trilha','sub-audio-remover']]
       }[subMenu];
-      itens.forEach(([r,id],k)=>sbtn(j,176,110+k*100,170,84,r,id,false));
+      itens.forEach(([r,id],k)=>sbtn(j,176,110+k*100,200,84,r,id,false));
+    }
+    if(c){
+      x.fillStyle='#a3a7b0';x.font='24px system-ui';x.textAlign='left';x.textBaseline='middle';
+      x.fillText('Trecho '+fmtSeg(c.ini||0)+' a '+fmtSeg(c.fim||c.dur)+'   ·   Volume '+Math.round(VOLS[c.vi??2]*100)+'%'+(trilha?'   ·   Trilha: '+trilha.nome.slice(0,20):''),CX,424);
     }
     x.beginPath();x.roundRect(CX,110,CW,300,22);x.fillStyle='#000';x.fill();
     if(c&&c.thumb&&c.thumb.complete&&c.thumb.naturalWidth){
@@ -384,7 +411,7 @@ function desenharJanela(j){
     if(c){
       x.textAlign='center';x.textBaseline='middle';x.font='bold 40px system-ui';
       x.lineWidth=8;x.strokeStyle='#000';x.fillStyle='#fff';
-      c.textos.slice(0,3).forEach((tx,k)=>{const y=330+k*55;x.strokeText(tx.t,CX+CW/2,y);x.fillText(tx.t,CX+CW/2,y)});
+      c.textos.slice(0,3).forEach((tx,k)=>{const y=330+k*55;x.font='bold '+Math.round(TAMANHOS[tx.s??1]*.5)+'px '+FONTES[tx.f??0][1];x.fillStyle=CORES[tx.c??0];x.strokeText(tx.t,CX+CW/2,y);x.fillText(tx.t,CX+CW/2,y)});
     }
     x.beginPath();x.roundRect(CX,440,CW,250,22);x.fillStyle='#1d1f26';x.fill();
     const n=Math.max(1,Math.floor((CW-16)/190));
@@ -467,7 +494,25 @@ function acaoJanela(j,id,i){
   else if(id==='tl-clip'){j.clipIdx=i;sel=i;desenharJanelas()}
   else if(id==='sub-texto-novo'){sel=j.clipIdx;abrirFormTexto()}
   else if(id==='sub-clipe-remover'){clips.splice(j.clipIdx,1);sel=-1;subMenu=null;fecharJanela(j);desenharJanelas()}
-  else if(id.startsWith('sub-')){estado=id.slice(4).replace(/-/g,' ')+': em breve';desenharJanelas()}
+  else if(id==='sub-ini-menos'||id==='sub-ini-mais'||id==='sub-fim-menos'||id==='sub-fim-mais'){
+    const c=clips[j.clipIdx];if(!c||!c.dur){desenharJanelas();return}
+    if(id==='sub-ini-menos')c.ini=Math.max(0,(c.ini||0)-1);
+    if(id==='sub-ini-mais')c.ini=Math.min((c.fim||c.dur)-1,(c.ini||0)+1);
+    if(id==='sub-fim-menos')c.fim=Math.max((c.ini||0)+1,(c.fim||c.dur)-1);
+    if(id==='sub-fim-mais')c.fim=Math.min(c.dur,(c.fim||c.dur)+1);
+    desenharJanelas();
+  }
+  else if(id==='sub-texto-fonte'||id==='sub-texto-tamanho'||id==='sub-texto-cor'){
+    const tx=ultimoTexto(clips[j.clipIdx]);
+    if(!tx){estado='Adicione um texto primeiro';desenharJanelas();return}
+    if(id==='sub-texto-fonte')tx.f=((tx.f??0)+1)%FONTES.length;
+    if(id==='sub-texto-tamanho')tx.s=((tx.s??1)+1)%TAMANHOS.length;
+    if(id==='sub-texto-cor')tx.c=((tx.c??0)+1)%CORES.length;
+    desenharJanelas();
+  }
+  else if(id==='sub-audio-volume'){const c=clips[j.clipIdx];if(c){c.vi=((c.vi??2)+1)%VOLS.length}desenharJanelas()}
+  else if(id==='sub-audio-add')pedirToque(()=>audioIn.click());
+  else if(id==='sub-audio-remover'){trilha=null;estado='Trilha removida';desenharJanelas()}
   else if(id==='texto-clip'){sel=j.clipIdx;abrirFormTexto()}
   else if(id==='cortar-clip'){estado='Cortar: em breve';desenharJanelas()}
   else if(id==='audio-clip'){estado='Áudio: em breve';desenharJanelas()}
@@ -539,7 +584,7 @@ function olharJanelas(dt){
 document.getElementById('ft-cancelar').onclick=()=>{document.getElementById('form-texto').style.display='none'};
 document.getElementById('ft-salvar').onclick=()=>{
   const t=document.getElementById('ft-texto').value.trim();
-  if(t&&sel>=0){clips[sel].textos.push({t});estado='Texto adicionado em '+clips[sel].nome}
+  if(t&&sel>=0){clips[sel].textos.push({t,f:0,s:1,c:0});estado='Texto adicionado em '+clips[sel].nome}
   document.getElementById('ft-texto').value='';
   document.getElementById('form-texto').style.display='none';
   desenharJanelas();
@@ -551,7 +596,7 @@ document.getElementById('entrar').onclick=async()=>{
  try{resize()}catch(e){}
  try{await navigator.wakeLock.request('screen')}catch(e){}
  if(navigator.getBattery)navigator.getBattery().then(b=>bat=b);
- try{const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});const v=document.createElement('video');v.srcObject=st;v.muted=true;v.playsInline=true;v.autoplay=true;v.style.display='none';document.body.append(v);await v.play();const tx=new T.VideoTexture(v);const pl=new T.Mesh(new T.PlaneGeometry(46*2.1,46),new T.MeshBasicMaterial({map:tx,depthWrite:false}));pl.renderOrder=-10;scene.add(pl);bgPlano=pl;grade.visible=false;layout()}catch(e){}
+
  document.getElementById('inicio').remove();resize();mostrar(APPS);rd.setAnimationLoop(frame)};
 </script>
 </body>
