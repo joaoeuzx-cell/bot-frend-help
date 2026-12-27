@@ -1,0 +1,24 @@
+name: Publicar HTML original
+on:
+  push:
+    branches: [atualizar-barra-vr-2255]
+permissions:
+  contents: write
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Substituir arquivo exatamente
+        run: |
+          test "$(git rev-parse HEAD)" = 97954af442da34088da485202f9ca329f2716055
+          curl -fsSL 'https://drive.google.com/uc?export=download&id=1lEHFBS-biTsthx0ceFWYypv_kQVmSG2U' -o barra-tarefas-vr/index.html
+          echo 'bfbd33c99709947a7a8e8369e2f9ad50b3e6eddc126dc5fcebed29813133c374  barra-tarefas-vr/index.html' | sha256sum -c -
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add barra-tarefas-vr/index.html
+          git commit -m 'Atualizar barra VR com HTML original'
+          git push origin HEAD:main
