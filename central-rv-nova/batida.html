@@ -134,13 +134,13 @@ function quadro(tm){const dt=Math.min((tm-ultimo)/1000,.05)||0;ultimo=tm;olhar()
  for(const s of[-1,1]){const x=s<0?0:w;rd.setViewport(x,0,w,h);rd.setScissor(x,0,w,h);
   eye.copy(cam,false);eye.aspect=w/h;eye.updateProjectionMatrix();eye.translateX(s*.032);eye.updateMatrixWorld();rd.render(scene,eye)}}
 
-$('entrar').onclick=async()=>{const botao=$('entrar');botao.disabled=true;botao.textContent='Carregando…';
+$('entrar').onclick=async()=>{batidaIniciada=true;const botao=$('entrar');botao.disabled=true;botao.textContent='Carregando…';
  ac=new(window.AudioContext||window.webkitAudioContext)();ac.resume();
  try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch(e){}
  try{await document.documentElement.requestFullscreen();await screen.orientation.lock('landscape')}catch(e){}
- try{await navigator.wakeLock.request('screen')}catch(e){}
+ await batidaManterTela();
  try{lista=[...await salvas(),DEMO]}catch(e){}
- $('inicio').remove();resize();await escolher(lista[0]);if(!musica){musica=demo();escolhida=DEMO}
+ $('inicio').remove();batidaAtualizarTela();resize();await escolher(lista[0]);if(!musica){musica=demo();escolhida=DEMO}
  mostrar('Olhar na Batida');rd.setAnimationLoop(quadro)};
 $('arq').onchange=async e=>{const fs=[...e.target.files];if(!fs.length)return;$('recado').textContent='Importando…';
  for(const f of fs){try{await guardar(f)}catch(x){}lista=[f,...lista.filter(m=>m.name!==f.name)]}
@@ -150,6 +150,7 @@ $('voltar').onclick=async()=>{$('importar').style.display='none';window.gravando
  try{await document.documentElement.requestFullscreen();await screen.orientation.lock('landscape')}catch(e){}
  ac.resume();mostrar('Olhar na Batida')};
 </script>
+<script src="tela-batida.js"></script>
 <script src="voltar.js"></script>
 </body>
 </html>
