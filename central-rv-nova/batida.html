@@ -21,6 +21,7 @@ button{font:inherit;font-size:1.2rem;padding:12px 28px;border:0;border-radius:40
 </div>
 <div id="importar"><p id="recado"></p><label for="arq">Tire o celular do VR box e toque aqui<br>para escolher MP3 ou MP4</label><input type="file" id="arq" accept="audio/*,video/mp4,.mp3,.mp4,.m4a" multiple hidden><button id="voltar">Voltar ao VR</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="visual.js" data-chao="noite"></script>
 <script>
 const T=THREE,V=(x,y,z)=>new T.Vector3(x,y,z),R=Math.random,$=id=>document.getElementById(id);
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(75,1,.1,100),eye=cam.clone(),mundo=new T.Group();
@@ -134,13 +135,13 @@ function quadro(tm){const dt=Math.min((tm-ultimo)/1000,.05)||0;ultimo=tm;olhar()
  for(const s of[-1,1]){const x=s<0?0:w;rd.setViewport(x,0,w,h);rd.setScissor(x,0,w,h);
   eye.copy(cam,false);eye.aspect=w/h;eye.updateProjectionMatrix();eye.translateX(s*.032);eye.updateMatrixWorld();rd.render(scene,eye)}}
 
-$('entrar').onclick=async()=>{batidaIniciada=true;const botao=$('entrar');botao.disabled=true;botao.textContent='Carregando…';
+$('entrar').onclick=async()=>{const botao=$('entrar');botao.disabled=true;botao.textContent='Carregando…';
  ac=new(window.AudioContext||window.webkitAudioContext)();ac.resume();
  try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch(e){}
  try{await document.documentElement.requestFullscreen();await screen.orientation.lock('landscape')}catch(e){}
- await batidaManterTela();
+ try{await navigator.wakeLock.request('screen')}catch(e){}
  try{lista=[...await salvas(),DEMO]}catch(e){}
- $('inicio').remove();batidaAtualizarTela();resize();await escolher(lista[0]);if(!musica){musica=demo();escolhida=DEMO}
+ $('inicio').remove();resize();await escolher(lista[0]);if(!musica){musica=demo();escolhida=DEMO}
  mostrar('Olhar na Batida');rd.setAnimationLoop(quadro)};
 $('arq').onchange=async e=>{const fs=[...e.target.files];if(!fs.length)return;$('recado').textContent='Importando…';
  for(const f of fs){try{await guardar(f)}catch(x){}lista=[f,...lista.filter(m=>m.name!==f.name)]}
@@ -150,7 +151,5 @@ $('voltar').onclick=async()=>{$('importar').style.display='none';window.gravando
  try{await document.documentElement.requestFullscreen();await screen.orientation.lock('landscape')}catch(e){}
  ac.resume();mostrar('Olhar na Batida')};
 </script>
-<script src="tela-batida.js"></script>
-<script src="voltar.js"></script>
 </body>
 </html>
