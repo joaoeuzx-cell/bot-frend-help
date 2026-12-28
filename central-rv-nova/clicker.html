@@ -14,6 +14,7 @@ button{font:inherit;font-size:1.2rem;padding:12px 28px;border:0;border-radius:40
 <body>
 <div id="inicio"><h1>Magnata RV</h1><p>Toque uma vez e coloque no VR box.<br>Olhar é clicar. Upgrades à direita, renda AFK à esquerda.<br>Olhe para o chão para centralizar.</p><button id="entrar">Começar</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="visual.js" data-chao="noite"></script>
 <script>
 const T=THREE,V=(x,y,z)=>new T.Vector3(x,y,z);
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(75,1,.1,100),eye=cam.clone(),mundo=new T.Group();
@@ -99,6 +100,5 @@ document.getElementById('entrar').onclick=async()=>{
  try{await navigator.wakeLock.request('screen')}catch(e){}
  document.getElementById('inicio').remove();resize();rd.setAnimationLoop(quadro)};
 </script>
-<script src="/bot-frend-help/central-rv-nova/voltar.js"></script>
 </body>
 </html>
