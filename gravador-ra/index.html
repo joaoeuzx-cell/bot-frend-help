@@ -31,12 +31,6 @@
 <button id="btn">Gravar</button>
 
 <script>
-// ===== Ajustes =====
-const LIMIAR = 40;          // brilho médio abaixo disso = câmera tampada (0 a 255)
-const FRAMES_ESCURO = 3;    // leituras escuras seguidas necessárias
-const INTERVALO = 200;      // ms entre leituras
-const COOLDOWN = 1500;      // ms de espera depois de cada alternância
-
 // ===== Elementos =====
 const vEsq = document.getElementById('vEsq');
 const vDir = document.getElementById('vDir');
@@ -48,19 +42,9 @@ function mostrar(msg) {
   status.style.display = 'block';
 }
 
-const medidor = document.createElement('canvas');
-medidor.width = 32;
-medidor.height = 18;
-const ctx = medidor.getContext('2d', { willReadFrequently: true });
-
 let fluxo = null;
 let gravador = null;
 let pedacos = [];
-
-let escuroCount = 0;
-let armado = true;
-let jaViuClaro = false;     // só dispara depois que a câmera mostrou imagem clara
-let ultimoToggle = 0;
 
 async function iniciarCamera() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -94,44 +78,6 @@ async function iniciarCamera() {
   }
   status.style.display = 'none';
 }
-
-function brilhoAtual() {
-  if (vEsq.readyState < 2 || vEsq.videoWidth === 0) return null;
-  ctx.drawImage(vEsq, 0, 0, medidor.width, medidor.height);
-  const dados = ctx.getImageData(0, 0, medidor.width, medidor.height).data;
-  let soma = 0, n = 0;
-  for (let i = 0; i < dados.length; i += 4) {
-    soma += 0.299 * dados[i] + 0.587 * dados[i + 1] + 0.114 * dados[i + 2];
-    n++;
-  }
-  return soma / n;
-}
-
-function verificarTampada() {
-  if (!fluxo) return;
-  const brilho = brilhoAtual();
-  if (brilho === null) return;
-
-  const agora = Date.now();
-
-  if (brilho >= LIMIAR) {
-    jaViuClaro = true;
-    escuroCount = 0;
-    armado = true;
-  } else {
-    escuroCount++;
-  }
-
-  // Só dispara se a câmera já mostrou imagem clara antes
-  if (jaViuClaro && armado && escuroCount >= FRAMES_ESCURO && agora - ultimoToggle > COOLDOWN) {
-    armado = false;
-    escuroCount = 0;
-    ultimoToggle = agora;
-    alternarGravacao();
-  }
-}
-
-setInterval(verificarTampada, INTERVALO);
 
 // ===== Gravação =====
 btn.addEventListener('click', alternarGravacao);
