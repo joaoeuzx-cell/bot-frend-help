@@ -9,17 +9,20 @@
   #telas { display: flex; width: 100vw; height: 100vh; height: 100dvh; }
   #telas video { width: 50vw; height: 100vh; height: 100dvh; object-fit: cover; background: #111; }
   #btn {
-    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    position: fixed; bottom: 24px; left: 25vw; transform: translateX(-50%);
+    max-width: calc(50vw - 32px); box-sizing: border-box;
     padding: 16px 32px; font-size: 18px; border: none; border-radius: 40px;
     background: #e53935; color: #fff; z-index: 10;
   }
   #btn.gravando { background: #444; }
-  #abertura { position:fixed; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:20px; color:white; background:#111; }
-  #abrirCamera { padding:16px 28px; border:0; border-radius:40px; background:#e53935; color:white; font-size:18px; }
-  #girar { display:none; position:fixed; top:0; left:0; right:0; z-index:15; padding:8px; background:#000b; color:white; text-align:center; pointer-events:none; }
+  #abertura { position:fixed; top:0; left:0; width:50vw; height:100vh; height:100dvh; box-sizing:border-box; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:20px; color:white; background:#111; }
+  #abertura > * { max-width:100%; }
+  #abrirCamera { max-width:100%; box-sizing:border-box; padding:16px 28px; border:0; border-radius:40px; background:#e53935; color:white; font-size:18px; }
+  #girar { display:none; position:fixed; top:0; left:0; width:50vw; box-sizing:border-box; z-index:15; padding:8px; background:#000b; color:white; text-align:center; pointer-events:none; }
   @media (orientation:portrait) { #girar { display:block; } }
   #status {
-    position: fixed; top: 16px; left: 16px; right: 16px; z-index: 10;
+    position: fixed; top: 16px; left: 16px; right: auto;
+    width: calc(50vw - 32px); box-sizing: border-box; z-index: 10;
     color: #fff; background: rgba(0,0,0,0.6); padding: 10px; border-radius: 8px;
     font-size: 14px; display: none;
   }
