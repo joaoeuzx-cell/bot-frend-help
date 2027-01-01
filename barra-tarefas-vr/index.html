@@ -12,6 +12,19 @@ iframe{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2;backgrou
 button{font:inherit;font-size:1.2rem;margin-top:12px;padding:12px 28px;border:0;border-radius:40px;background:#ffd27a;color:#0b1020}
 .aviso{display:none;position:fixed;top:44%;left:10%;width:30%;padding:10px;text-align:center;background:#000d;border-radius:12px;z-index:3;pointer-events:none}
 .aviso.d{left:60%}
+/* O olho direito mostra somente o cenário; diálogos do Sistema ficam na metade esquerda. */
+.aviso.d{display:none!important}
+@media (orientation:landscape){
+ #form-texto,#toque{left:0;right:auto;width:50vw;box-sizing:border-box}
+ #form-texto>div{width:min(90%,420px)!important;box-sizing:border-box}
+ #toque{padding:20px}
+}
+@media (orientation:portrait){
+ #form-texto,#toque{left:0;right:auto;top:0;bottom:auto;width:100vw;height:50vh;box-sizing:border-box}
+ #form-texto>div{width:min(90vw,420px)!important;max-height:90%;overflow:auto;box-sizing:border-box}
+ .aviso:not(.d){left:10%;top:20%;width:80%;box-sizing:border-box}
+ #toque{padding:20px}
+}
 </style>
 </head>
 <body>
@@ -34,8 +47,8 @@ button{font:inherit;font-size:1.2rem;margin-top:12px;padding:12px 28px;border:0;
  </div>
 </div>
 <div id="toque" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:9998;align-items:center;justify-content:center;color:#fff;font-size:26px;font-family:system-ui;text-align:center;padding:20px">Toque na tela para continuar</div>
-<script src="barra-base-20270101.js"></script>
-<script src="barra-janelas-1-20270101.js"></script>
+<script src="barra-base-ui-esquerda.js"></script>
+<script src="barra-janelas-1-ui-esquerda.js"></script>
 <script src="barra-janelas-2-20270101.js"></script>
 <script src="barra-janelas-3-20270101.js"></script>
 </body>
