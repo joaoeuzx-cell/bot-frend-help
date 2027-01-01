@@ -35,7 +35,7 @@ const FAROL=[
 const APPS=[
  {nome:'Farol',info:'3 versões',cor:'#ffd21f',menu:FAROL},
  {nome:'Olho Vivo',info:'clássico e frenético',arquivo:'../olho-vivo/',cor:'#8e3fe0',letra:'#fff'},
- {nome:'Gravador RA',info:'grave o que você vê',arquivo:'../gravador-ra/',cor:'#e53535',letra:'#fff'},
+ {nome:'Gravador RA',info:'grave o que você vê',arquivo:'../gravador-ra/',entradaManual:true,cor:'#e53535',letra:'#fff'},
  {nome:'Magnata RV',info:'clicker',arquivo:'clicker.html',cor:'#2ecc71'},
  {nome:'Olhar na Batida',info:'ritmo',arquivo:'batida.html',cor:'#ff3d81',letra:'#fff'},
 ];
@@ -101,8 +101,9 @@ const avisos=document.querySelectorAll('.aviso');
 const avisar=s=>avisos.forEach(a=>{a.style.display=s?'block':'none';a.textContent=s});
 function abrir(a){app=document.createElement('iframe');
  app.allow='accelerometer; gyroscope; magnetometer; autoplay; fullscreen; screen-wake-lock; camera; microphone';
+ app.setAttribute('allowfullscreen','');
  const atual=app;let iniciado=false;
- app.onload=()=>{let tentativas=0;const iniciar=()=>{if(app!==atual||iniciado)return;try{const botao=atual.contentDocument.querySelector('[data-vr-entrar],#entrar');if(botao){iniciado=true;botao.click();return}}catch(e){}if(++tentativas<120)setTimeout(iniciar,250)};setTimeout(iniciar,250)};
+ if(!a.entradaManual)app.onload=()=>{let tentativas=0;const iniciar=()=>{if(app!==atual||iniciado)return;try{const botao=atual.contentDocument.querySelector('[data-vr-entrar],#entrar');if(botao){iniciado=true;botao.click();return}}catch(e){}if(++tentativas<120)setTimeout(iniciar,250)};setTimeout(iniciar,250)};
  app.src=a.arquivo;document.body.append(app);tilt=0}
 function fechar(){app.remove();app=null;avisar('');tilt=0;lock=true;ready=false;beep(440,.3)}
 addEventListener('message',e=>{if(app&&e.origin===location.origin&&e.source===app.contentWindow&&e.data&&e.data.tipo==='central-rv-voltar'){fechar();mostrar(APPS)}});
@@ -135,9 +136,11 @@ function frame(t){const dt=Math.min((t-last)/1000,.05)||0;last=t;look();
   eye.copy(cam,false);eye.aspect=w/h;eye.updateProjectionMatrix();eye.translateX(s*.032);eye.updateMatrixWorld();rd.render(scene,eye)}}
 
 document.getElementById('entrar').onclick=async()=>{
+ let tela;try{if(!document.fullscreenElement)tela=document.documentElement.requestFullscreen()}catch(e){}
  try{ac=new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
+ try{if(tela)await tela}catch(e){}
+ try{if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock('landscape')}catch(e){}
  try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch(e){}
- try{await document.documentElement.requestFullscreen();await screen.orientation.lock('landscape')}catch(e){}
  try{await navigator.wakeLock.request('screen')}catch(e){}
  if(navigator.getBattery)navigator.getBattery().then(b=>bat=b);
  document.getElementById('inicio').remove();resize();mostrar(APPS);rd.setAnimationLoop(frame)};
