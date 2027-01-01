@@ -14,6 +14,10 @@
     background: #e53935; color: #fff; z-index: 10;
   }
   #btn.gravando { background: #444; }
+  #abertura { position:fixed; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:20px; color:white; background:#111; }
+  #abrirCamera { padding:16px 28px; border:0; border-radius:40px; background:#e53935; color:white; font-size:18px; }
+  #girar { display:none; position:fixed; top:0; left:0; right:0; z-index:15; padding:8px; background:#000b; color:white; text-align:center; pointer-events:none; }
+  @media (orientation:portrait) { #girar { display:block; } }
   #status {
     position: fixed; top: 16px; left: 16px; right: 16px; z-index: 10;
     color: #fff; background: rgba(0,0,0,0.6); padding: 10px; border-radius: 8px;
@@ -27,6 +31,8 @@
   <video id="vEsq" autoplay playsinline muted></video>
   <video id="vDir" autoplay playsinline muted></video>
 </div>
+<div id="girar">Vire o celular para ficar na horizontal.</div>
+<div id="abertura"><h1>Gravador RA</h1><p>Toque para abrir a câmera. Se necessário, vire o celular na horizontal.</p><button id="abrirCamera">Abrir câmera</button><p id="erroCamera" role="status"></p></div>
 <div id="status"></div>
 <button id="btn">Gravar</button>
 
@@ -38,8 +44,12 @@ const btn  = document.getElementById('btn');
 const status = document.getElementById('status');
 
 function mostrar(msg) {
-  status.textContent = msg;
-  status.style.display = 'block';
+  if (document.getElementById('abertura').style.display !== 'none') {
+    document.getElementById('erroCamera').textContent = msg;
+  } else {
+    status.textContent = msg;
+    status.style.display = 'block';
+  }
 }
 
 let fluxo = null;
@@ -67,6 +77,7 @@ async function iniciarCamera() {
     }
   }
 
+  document.getElementById('abertura').style.display = 'none';
   vEsq.srcObject = fluxo;
   vDir.srcObject = fluxo;
   try {
@@ -121,7 +132,23 @@ function salvarVideo() {
   a.remove();
 }
 
-iniciarCamera();
+async function prepararTela() {
+  try {
+    let doc = document;
+    try { if (window.top.location.origin === location.origin) doc = window.top.document; } catch (e) {}
+    if (!doc.fullscreenElement && doc.documentElement.requestFullscreen) await doc.documentElement.requestFullscreen();
+  } catch (e) {}
+  try { if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } catch (e) {}
+}
+
+document.getElementById('abrirCamera').addEventListener('click', async function () {
+  this.disabled = true;
+  document.getElementById('erroCamera').textContent = '';
+  const modo = prepararTela();
+  await iniciarCamera();
+  await modo;
+  this.disabled = false;
+});
 </script>
 </body>
 </html>
