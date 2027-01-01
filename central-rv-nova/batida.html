@@ -7,9 +7,9 @@
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#0a0618;color:#fff;font-family:system-ui,sans-serif;touch-action:none;user-select:none}
 canvas{display:block}
-#importar{display:none;position:fixed;inset:0;z-index:5;flex-direction:column;gap:14px;align-items:center;justify-content:center;text-align:center;padding:16px;background:#0a0618}
+#importar{display:none;position:fixed;inset:0 auto 0 0;width:50vw;box-sizing:border-box;z-index:5;flex-direction:column;gap:14px;align-items:center;justify-content:center;text-align:center;padding:16px;background:#0a0618}
 label{padding:28px 20px;border:2px dashed #ff3d81;border-radius:20px;font-size:1.2rem}
-#inicio{position:fixed;inset:0;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;text-align:center;padding:16px;background:#0a0618}
+#inicio{position:fixed;inset:0 auto 0 0;width:50vw;box-sizing:border-box;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;text-align:center;padding:16px;background:#0a0618}
 button{font:inherit;font-size:1.2rem;padding:12px 28px;border:0;border-radius:40px;background:#ff3d81;color:#fff}
 </style>
 </head>
@@ -26,6 +26,12 @@ button{font:inherit;font-size:1.2rem;padding:12px 28px;border:0;border-radius:40
 const T=THREE,V=(x,y,z)=>new T.Vector3(x,y,z),R=Math.random,$=id=>document.getElementById(id);
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(75,1,.1,100),eye=cam.clone(),mundo=new T.Group();
 const rd=new T.WebGLRenderer({antialias:true});
+function drawStereoEye(camera,hideLeftUI){
+ if(!hideLeftUI){rd.render(scene,camera);return}
+ const saved=[];
+ scene.traverse(o=>{if(o.userData&&o.userData.leftLensUI){saved.push([o,o.visible]);o.visible=false}});
+ try{rd.render(scene,camera)}finally{saved.forEach(([o,v])=>{o.visible=v})}
+}
 rd.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.prepend(rd.domElement);
 const resize=()=>rd.setSize(innerWidth,innerHeight);addEventListener('resize',resize);resize();
 scene.background=new T.Color(0x0a0618);scene.fog=new T.Fog(0x0a0618,10,32);scene.add(cam,mundo);cam.position.set(0,1.6,0);
@@ -42,10 +48,11 @@ function painel(w,h,x,y,z){const c=document.createElement('canvas');c.width=w*20
  m.escrever=(linhas,bg='#1d1440e6')=>{const k=linhas+bg;if(k===antes)return;antes=k;const g=c.getContext('2d'),lh=c.height/(linhas.length+.4);
   g.clearRect(0,0,c.width,c.height);g.fillStyle=bg;g.fillRect(0,0,c.width,c.height);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.font=`bold ${lh*.6}px system-ui`;
   linhas.forEach((l,i)=>g.fillText(l,c.width/2,lh*(i+.7),c.width-16));t.needsUpdate=true};return m}
-const menu=painel(3.6,.8,0,2.8,-4.5),hud=painel(3,.45,0,3.6,-8);
-const cancoes=[0,1,2].map(i=>painel(2.1,.42,-1.1,2.05-i*.48,-4.2)),importar=painel(1.7,.6,1.15,1.85,-4.2),mais=painel(1.7,.42,1.15,1.2,-4.2);
-const botoes=[0,1,2].map(i=>painel(1.15,.5,(i-1)*1.35,.45,-4.2)),todos=[...cancoes,importar,mais,...botoes];
-const ret=add(new T.RingGeometry(.018,.028,24),basico(0xffffff,{depthTest:false,fog:false}),0,0,-2,cam);ret.renderOrder=10;
+const ui=o=>{o.userData.leftLensUI=true;return o};
+const menu=ui(painel(3.6,.8,0,2.8,-4.5)),hud=ui(painel(3,.45,0,3.6,-8));
+const cancoes=[0,1,2].map(i=>ui(painel(2.1,.42,-1.1,2.05-i*.48,-4.2))),importar=ui(painel(1.7,.6,1.15,1.85,-4.2)),mais=ui(painel(1.7,.42,1.15,1.2,-4.2));
+const botoes=[0,1,2].map(i=>ui(painel(1.15,.5,(i-1)*1.35,.45,-4.2))),todos=[...cancoes,importar,mais,...botoes];
+const ret=ui(add(new T.RingGeometry(.018,.028,24),basico(0xffffff,{depthTest:false,fog:false}),0,0,-2,cam));ret.renderOrder=10;
 
 /* áudio e detecção de batida */
 let ac,musica,fonte,nomeMusica='';
@@ -133,7 +140,7 @@ function quadro(tm){const dt=Math.min((tm-ultimo)/1000,.05)||0;ultimo=tm;olhar()
  for(const c of[...cacos]){c.position.addScaledVector(c.v,dt);c.rotation.x+=dt*8;c.vida-=dt;if(c.vida<=0){mundo.remove(c);cacos.splice(cacos.indexOf(c),1)}}
  const w=innerWidth/2,h=innerHeight;rd.setScissorTest(true);
  for(const s of[-1,1]){const x=s<0?0:w;rd.setViewport(x,0,w,h);rd.setScissor(x,0,w,h);
-  eye.copy(cam,false);eye.aspect=w/h;eye.updateProjectionMatrix();eye.translateX(s*.032);eye.updateMatrixWorld();rd.render(scene,eye)}}
+  eye.copy(cam,false);eye.aspect=w/h;eye.updateProjectionMatrix();eye.translateX(s*.032);eye.updateMatrixWorld();drawStereoEye(eye,s>0)}}
 
 $('entrar').onclick=async()=>{const botao=$('entrar');botao.disabled=true;botao.textContent='Carregando…';
  ac=new(window.AudioContext||window.webkitAudioContext)();ac.resume();
